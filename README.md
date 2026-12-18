@@ -11,3 +11,13 @@ find each app as an object on a landing, and reach open sky at the top.
 - Free CC0 assets in `public/assets`: Poly Haven HDRI (sky.exr), cloud sprite and normal maps
   (via @pmndrs/assets); stone colour and roughness maps made by `tools/stone.py`.
 - Debug: `?at=career|mayor|fsu|lobola|sharp|summit`, `?u=metres`, `?q=low|mid|high`, `?shot=1`.
+
+## Music
+The climb plays `public/music/heaven.mp3`, quiet at the bottom and full at the top.
+To use your own song, commit it at that path. Without one, the build fetches the free
+placeholder (Handel's Hallelujah chorus, MIT Concert Choir, CC BY-SA, Wikimedia Commons),
+and if that fails the site plays a choir it makes itself. Update `MUSIC.credit` in `src/apps.js`.
+
+## Controls
+Swipe down or scroll down to climb, up to go back. A quick flick carries you on.
+Drag sideways (or arrow keys / sideways trackpad swipe) to look around at any time.

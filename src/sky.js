@@ -15,6 +15,7 @@ export function makeSky(scene) {
       uFog: { value: new THREE.Color('#9aa3ad') },
       uFogMix: { value: 0.8 },
       uSunPower: { value: 1 },
+      uTime: { value: 0 },
     },
     vertexShader: /* glsl */ `
       varying vec3 vDir;
@@ -25,7 +26,7 @@ export function makeSky(scene) {
       }`,
     fragmentShader: /* glsl */ `
       uniform vec3 uSun, uZenith, uHorizon, uBelow, uSunCol, uFog;
-      uniform float uFogMix, uSunPower;
+      uniform float uFogMix, uSunPower, uTime;
       varying vec3 vDir;
       void main(){
         vec3 d = normalize(vDir);
@@ -33,11 +34,21 @@ export function makeSky(scene) {
         vec3 sky = mix(uHorizon, uZenith, pow(clamp(h, 0.0, 1.0), 0.55));
         sky = mix(sky, uBelow, smoothstep(0.02, -0.12, h));
         float sd = max(dot(d, normalize(uSun)), 0.0);
-        float glow = pow(sd, 6.0) * 0.35 + pow(sd, 40.0) * 0.9 + pow(sd, 400.0) * 3.0;
-        float disc = smoothstep(0.99955, 0.99975, sd) * 30.0;
-        vec3 col = sky + uSunCol * (glow + disc) * uSunPower;
-        // the mist: a flat veil, but the sun's glow still burns through it
-        vec3 veil = uFog + uSunCol * (pow(sd, 5.0) * 0.6 + pow(sd, 60.0) * 1.6) * uSunPower;
+        // heaven: a white-gold light far off, with slow turning rays round it
+        vec3 s = normalize(uSun);
+        vec3 b1 = normalize(cross(s, vec3(0.0, 1.0, 0.0)));
+        vec3 b2 = cross(b1, s);
+        vec3 v = d - s * dot(d, s);
+        float ang = atan(dot(v, b2), dot(v, b1));
+        float streak = 0.55 + 0.45 * sin(ang * 13.0 + uTime * 0.07) * sin(ang * 7.0 - uTime * 0.05 + 1.3);
+        streak = pow(clamp(streak, 0.0, 1.0), 2.0);
+        float rays = (pow(sd, 30.0) * 0.45 + pow(sd, 140.0) * 1.0) * streak;
+        float glow = pow(sd, 8.0) * 0.12 + pow(sd, 60.0) * 0.6 + pow(sd, 500.0) * 3.0;
+        float disc = smoothstep(0.9993, 0.9996, sd) * 14.0;
+        vec3 heaven = vec3(1.0, 0.97, 0.9);
+        vec3 col = sky + (uSunCol * glow + heaven * (disc + rays)) * uSunPower;
+        // the mist: a flat veil, but heaven still burns through it
+        vec3 veil = uFog + (uSunCol * (pow(sd, 8.0) * 0.25 + pow(sd, 60.0) * 0.9) + heaven * (rays * 0.6 + pow(sd, 700.0) * 3.0)) * uSunPower;
         col = mix(col, veil, uFogMix);
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>

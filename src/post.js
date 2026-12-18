@@ -31,14 +31,14 @@ const Rays = {
       for (int i = 0; i < SAMPLES; i++) {
         uv -= delta;
         vec3 c = texture2D(tDiffuse, uv).rgb;
-        float l = max(dot(c, vec3(0.299, 0.587, 0.114)) - uThresh, 0.0);
+        float l = min(max(dot(c, vec3(0.299, 0.587, 0.114)) - uThresh, 0.0), 1.2);
         acc += l * w;
         sum += w;
         w *= uDecay;
       }
       vec2 d = (vUv - uSun); d.x *= uAspect;
       float fall = 1.0 / (1.0 + dot(d, d) * 3.0);
-      vec3 ray = vec3(1.0, 0.86, 0.66) * (acc / sum) * uAmt * uOn * fall * 3.0;
+      vec3 ray = vec3(1.0, 0.88, 0.7) * (acc / sum) * uAmt * uOn * fall * 1.4;
       gl_FragColor = vec4(base.rgb + ray, base.a);
     }`,
 };

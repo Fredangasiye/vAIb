@@ -1,7 +1,8 @@
 // All sound is made in the browser with Web Audio: wind, footsteps on stone,
 // a soft choir that grows as you climb. No files to download.
 let ctx = null;
-let master, windBus, padBus, fx, rev;
+let master, windBus, padBus, fx, rev, musicBus;
+let musicOn = false;
 let muted = false;
 let started = false;
 const W = {};
@@ -67,6 +68,9 @@ export function initAudio() {
   fx = ctx.createGain();
   fx.gain.value = 0.8;
   fx.connect(master);
+  musicBus = ctx.createGain();
+  musicBus.gain.value = 0;
+  musicBus.connect(master);
   return ctx;
 }
 
@@ -149,8 +153,31 @@ export function start() {
   pad.timer = setInterval(step, 7000);
 }
 
-// Each frame: how windy, how high up.
-export function update(t, { wind = 0.5, height = 0 }) {
+// The music: starts faint at the bottom and swells to full at the top.
+// If the file can't be played, the choir pad made here takes its place.
+export function music(url) {
+  if (!ctx || !url) return;
+  const el = new Audio();
+  el.src = url;
+  el.loop = true;
+  el.preload = 'auto';
+  el.playsInline = true;
+  el.setAttribute('playsinline', '');
+  try {
+    const src = ctx.createMediaElementSource(el);
+    src.connect(musicBus);
+    const send = ctx.createGain();
+    send.gain.value = 0.18;
+    src.connect(send).connect(rev);
+  } catch { return; }
+  el.addEventListener('playing', () => { musicOn = true; });
+  el.addEventListener('error', () => { musicOn = false; });
+  const p = el.play();
+  if (p && p.catch) p.catch(() => { musicOn = false; });
+}
+
+// Each frame: how windy, how far up the climb (0 to 1), and whether you're at the top.
+export function update(t, { wind = 0.5, height = 0, top = false }) {
   if (!ctx || !started) return;
   const now = ctx.currentTime;
   const gust = 0.55 + 0.45 * Math.sin(t * 0.23) * Math.sin(t * 0.61 + 1.3) + 0.15 * Math.sin(t * 1.7);
@@ -164,7 +191,12 @@ export function update(t, { wind = 0.5, height = 0 }) {
   W.whistle.bp.frequency.setTargetAtTime(1600 + Math.sin(t * 0.4) * 300 + w * 400, now, 0.5);
   if (W.a.p) W.a.p.pan.setTargetAtTime(Math.sin(t * 0.13) * 0.7, now, 0.5);
   if (W.b.p) W.b.p.pan.setTargetAtTime(-Math.sin(t * 0.17) * 0.7, now, 0.5);
-  padBus.gain.setTargetAtTime(0.15 + height * 0.85, now, 1.2);
+  const swell = top ? 1 : 0.04 + 0.86 * Math.pow(Math.min(1, height), 1.8);
+  musicBus.gain.setTargetAtTime(musicOn ? swell : 0, now, top ? 1.2 : 0.8);
+  // the made choir sits under the music, or stands in for it
+  padBus.gain.setTargetAtTime(musicOn ? 0.12 + swell * 0.25 : 0.1 + swell * 1.3, now, 1.2);
+  // wind drops away a little at the very top so the music fills the sky
+  windBus.gain.setTargetAtTime(top ? 0.28 : 0.5, now, 1.5);
   return gust;
 }
 
@@ -252,5 +284,4 @@ export function arrive() {
   if (!ctx || !started) return;
   whoosh(3.2, 0.45, true);
   chime(74);
-  padBus.gain.setTargetAtTime(1.4, ctx.currentTime, 1.5);
 }

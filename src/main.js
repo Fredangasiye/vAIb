@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { EXRLoader } from 'three/examples/jsm/loaders/EXRLoader.js';
-import { APPS, ORDER, mailto } from './apps.js';
+import { APPS, ORDER, MUSIC, mailto } from './apps.js';
 import { buildPath, buildStairs, sampleAt, RISE } from './stairs.js';
 import { makeSky, makeClouds, makeMotes, makeBirds } from './sky.js';
 import { compass, meter, fsu, cow, plane } from './artifacts.js';
@@ -108,7 +108,8 @@ async function start() {
   const stairs = buildStairs(scene, path, { color, rough, normal, normal2 }, tier);
   const summit = path.landings[path.landings.length - 1];
   const topY = summit.y;
-  const sunDir = new THREE.Vector3(0.5, 0.3, -0.8).normalize();
+  const hd = path.ghost.head - 0.15, he = 0.6;
+  const sunDir = new THREE.Vector3(Math.sin(hd) * Math.cos(he), Math.sin(he), -Math.cos(hd) * Math.cos(he)).normalize();
   const sky = makeSky(scene);
   sky.mat.uniforms.uSun.value.copy(sunDir);
 
@@ -218,7 +219,7 @@ async function start() {
 
   // ---------- input: scroll, swipe, keys ----------
   const total = path.total;
-  let u = 0, uT = 0, vel = 0;
+  let u = 0, uT = 0;
   let mode = 'intro';
   let lastInput = -10;
   let dragging = false, dragY = 0, dragX = 0, dragStartY = 0, dragStartX = 0, dragT = 0;
@@ -236,56 +237,90 @@ async function start() {
     uT = clamp(uT + du, 0, total);
     lastInput = tNow;
   };
+  // free look: how far you've turned your head from the way the stairs run
+  const look = { yaw: 0, pitch: 0 };
+  let glide = 0; // metres a second still to coast after a swipe
+  const samples = []; // recent swipe positions, for the speed of the flick
+  let axis = null; // 'climb' or 'look', decided by the first move of each gesture
+  const SENS = 0.018; // metres climbed per pixel of swipe
   addEventListener('wheel', (e) => {
     if (mode !== 'walk') return;
     e.preventDefault();
     const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
-    push(clamp(dy, -120, 120) * 0.006);
+    const dx = e.deltaMode === 1 ? e.deltaX * 16 : e.deltaX;
+    // scroll down climbs; a sideways trackpad swipe looks around
+    if (Math.abs(dx) > Math.abs(dy)) look.yaw = clamp(look.yaw + dx * 0.004, -2.4, 2.4);
+    else { glide = 0; push(clamp(dy, -160, 160) * 0.008); }
   }, { passive: false });
   addEventListener('keydown', (e) => {
     if (mode !== 'walk' || /INPUT|TEXTAREA/.test(e.target.tagName)) return;
-    if (['ArrowDown', 'ArrowRight', ' ', 'PageDown', 'ArrowUp', 'ArrowLeft', 'PageUp'].includes(e.key)) {
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
       e.preventDefault();
-      const fwd = ['ArrowDown', 'ArrowRight', ' ', 'PageDown'].includes(e.key) ? 1 : -1;
+      look.yaw = clamp(look.yaw + (e.key === 'ArrowLeft' ? -0.35 : 0.35), -2.4, 2.4);
+      return;
+    }
+    if (['ArrowDown', ' ', 'PageDown', 'ArrowUp', 'PageUp'].includes(e.key)) {
+      e.preventDefault();
+      const fwd = ['ArrowDown', ' ', 'PageDown'].includes(e.key) ? 1 : -1;
       // jump to the next or previous find
       const next = fwd > 0 ? path.landings.find((L) => L.u > uT + 0.3) : [...path.landings].reverse().find((L) => L.u < uT - 0.3);
       uT = next ? next.u : fwd > 0 ? total : 0;
+      glide = 0;
       lastInput = tNow;
     }
   });
   const stage = renderer.domElement;
   stage.addEventListener('pointerdown', (e) => {
     dragging = true;
+    axis = null;
     dragY = dragStartY = e.clientY;
     dragX = dragStartX = e.clientX;
     dragT = performance.now();
-    vel = 0;
-    setLean(e);
+    glide = 0;
+    samples.length = 0;
+    samples.push([performance.now(), e.clientY]);
+    try { stage.setPointerCapture(e.pointerId); } catch {}
   });
   addEventListener('pointermove', (e) => {
     if (e.pointerType === 'mouse' && !dragging) setLean(e);
     if (!dragging) return;
     const dy = e.clientY - dragY;
+    const dx = e.clientX - dragX;
     dragY = e.clientY;
     dragX = e.clientX;
-    if (e.pointerType !== 'mouse') {
-      push(-dy * 0.016);
-      vel = -dy * 0.016 / Math.max(1 / 120, 1 / 60);
-      setLean(e);
+    if (!axis) {
+      const ty = e.clientY - dragStartY, tx = e.clientX - dragStartX;
+      if (Math.hypot(tx, ty) < 7) return;
+      axis = Math.abs(tx) > Math.abs(ty) * 1.1 ? 'look' : 'climb';
+    }
+    if (axis === 'climb') {
+      // finger down climbs, finger up goes back down; the distance you swipe is the distance you climb
+      push(dy * SENS);
+      const now = performance.now();
+      samples.push([now, e.clientY]);
+      while (samples.length > 2 && now - samples[0][0] > 90) samples.shift();
+    } else {
+      // drag the view: pull right to look left, like turning your head
+      look.yaw = clamp(look.yaw - dx * 0.0055, -2.4, 2.4);
+      look.pitch = clamp(look.pitch + dy * 0.004, -0.45, 0.6);
+      lastInput = tNow;
     }
   });
-  addEventListener('pointerup', (e) => {
+  const endDrag = (e, cancelled) => {
     if (!dragging) return;
     dragging = false;
     const moved = Math.hypot(e.clientX - dragStartX, e.clientY - dragStartY);
-    if (moved < 8 && performance.now() - dragT < 500) tap(e);
-    else if (e.pointerType !== 'mouse') {
-      // fling: keep climbing a little after you let go
-      push(clamp(vel * 0.1, -4, 4));
+    if (!cancelled && moved < 8 && performance.now() - dragT < 500) { tap(e); return; }
+    if (axis === 'climb' && samples.length > 1) {
+      // a quick flick carries you on, a slow drag stops where you let go
+      const [t0, y0] = samples[0];
+      const [t1, y1] = samples[samples.length - 1];
+      const ms = Math.max(16, t1 - t0);
+      if (performance.now() - t1 < 80) glide = clamp(((y1 - y0) / ms) * 1000 * SENS, -9, 9);
     }
-    if (e.pointerType !== 'mouse') { lean.tx = 0; lean.ty = 0; }
-  });
-  addEventListener('pointercancel', () => { dragging = false; lean.tx = 0; lean.ty = 0; });
+  };
+  addEventListener('pointerup', (e) => endDrag(e, false));
+  addEventListener('pointercancel', (e) => endDrag(e, true));
   function setLean(e) {
     lean.tx = clamp((e.clientX / innerWidth) * 2 - 1, -1, 1);
     lean.ty = clamp((e.clientY / innerHeight) * 2 - 1, -1, 1);
@@ -390,6 +425,7 @@ async function start() {
   $('finale-again').addEventListener('click', () => {
     leaveTop();
     uT = 0;
+    glide = 0;
     lastInput = tNow;
     sfx.whoosh(2.2, 0.3, false);
   });
@@ -402,11 +438,13 @@ async function start() {
     muteBtn.setAttribute('aria-label', m ? 'Sound on' : 'Sound off');
   });
 
+  $('credit').textContent = MUSIC.credit || '';
+
   // ---------- begin ----------
   let introK = 0; // the first slow move up to the bottom step
   function begin(withSound) {
     if (mode !== 'intro') return;
-    if (withSound) { sfx.initAudio(); sfx.resume(); sfx.start(); }
+    if (withSound) { sfx.initAudio(); sfx.resume(); sfx.start(); sfx.music(MUSIC.url); }
     else { sfx.setMuted(true); muteBtn.setAttribute('aria-pressed', 'true'); }
     $('intro').classList.add('gone');
     setTimeout(() => { $('intro').hidden = true; }, 1300);
@@ -425,7 +463,7 @@ async function start() {
   // ---------- camera ----------
   const S = {};
   const eye = new THREE.Vector3();
-  const look = new THREE.Vector3();
+  const lookAt = new THREE.Vector3();
   let yaw = 0, pitch = 0.18, roll = 0;
   let lastStep = 0, distAcc = 0;
   let prevU = u;
@@ -438,15 +476,22 @@ async function start() {
 
   function frameCamera(dt, t) {
     // ease toward where the reader has scrolled to, with a speed limit
-    if (!dragging && tNow - lastInput > 0.4 && mode === 'walk') {
+    // coasting after a flick, slowing like a body would
+    if (Math.abs(glide) > 0.01 && mode === 'walk') {
+      uT = clamp(uT + glide * dt, 0, total);
+      glide *= Math.exp(-2.2 * dt);
+      lastInput = tNow;
+      if (uT <= 0 || uT >= total) glide = 0;
+    } else glide = 0;
+    if (!dragging && tNow - lastInput > 0.9 && mode === 'walk') {
       // landings hold you gently: settle on a find if you stop near one
       for (const L of path.landings) {
-        if (Math.abs(uT - L.u) < 1.5) { uT = damp(uT, L.u, 3, dt); break; }
+        if (Math.abs(uT - L.u) < 1.1) { uT = damp(uT, L.u, 2, dt); break; }
       }
     }
     if (pendingOpen && Math.abs(u - uT) < 0.15) openRoom(pendingOpen);
-    const maxStep = 5.5 * dt;
-    let next = damp(u, uT, reduceMotion ? 8 : 2.6, dt);
+    const maxStep = 12 * dt;
+    let next = damp(u, uT, reduceMotion ? 10 : dragging ? 9 : 5, dt);
     next = clamp(next, u - maxStep, u + maxStep);
     u = next;
     const du = u - prevU;
@@ -494,10 +539,13 @@ async function start() {
       // at the top, lift your eyes to the open sky and the sun
       const yawS = Math.atan2(sunDir.x, -sunDir.z);
       yawT = yawT + wrap(yawS - yawT) * w * 0.9;
-      pitchT = lerp(pitchT, 0.02, w);
+      pitchT = lerp(pitchT, 0.2, w);
     }
-    yawT += -lean.x * 0.14;
-    pitchT += -lean.y * 0.09;
+    // your own head turn rides on top; it eases back as you walk on or reach a find
+    const relax = (walkK > 0.3 ? 0.5 : 0) + w * 1.6;
+    if (!dragging && relax > 0) { look.yaw = damp(look.yaw, 0, relax, dt); look.pitch = damp(look.pitch, 0, relax, dt); }
+    yawT += look.yaw - lean.x * 0.1;
+    pitchT += look.pitch - lean.y * 0.06;
     // the intro: drift in from behind and below, slowly
     if (introK > 0 && introK < 1) {
       introK = Math.min(1, introK + dt / 3.8);
@@ -516,9 +564,9 @@ async function start() {
     roll = damp(roll, rollT, 3, dt);
 
     camera.position.copy(eye);
-    look.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)).add(eye);
+    lookAt.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)).add(eye);
     camera.up.set(0, 1, 0);
-    camera.lookAt(look);
+    camera.lookAt(lookAt);
     camera.rotateZ(roll);
     const portrait = camera.aspect < 1;
     const fovT = (portrait ? 66 : 52) + walkK * 2.5 + (near && near.top ? w * 4 : 0);
@@ -592,6 +640,9 @@ async function start() {
     su.uHorizon.value.copy(a.hor);
     su.uBelow.value.copy(a.cLit).multiplyScalar(0.92);
     su.uSunCol.value.copy(a.sunC);
+    su.uTime.value = t;
+    // heaven burns brighter the higher you climb
+    su.uSunPower.value = lerp(0.9, 1.7, sm(0.1, 1, h));
     const cu = clouds.mat.uniforms;
     cu.uTime.value = t;
     cu.uFog.value.copy(a.fog);
@@ -641,7 +692,7 @@ async function start() {
     for (let i = 0; i < tabs.length; i++) tabs[i].setAttribute('aria-selected', String(i === cur));
     if (u > 2) $('hint').classList.add('gone');
 
-    const g = sfx.update(t, { wind: a.wind, height: h }) || 0;
+    const g = sfx.update(t, { wind: a.wind, height: clamp(u / total, 0, 1), top: arrived }) || 0;
 
     if (post) {
       sunScreen.copy(camera.position).addScaledVector(sunDir, 500).project(camera);
@@ -650,7 +701,7 @@ async function start() {
       const facing = sunScreen.z < 1 ? 1 : 0;
       r.uOn.value = damp(r.uOn.value, facing, 4, dt);
       r.uAmt.value = a.rays * (0.85 + g * 0.15);
-      r.uThresh.value = lerp(0.75, 1.1, h);
+      r.uThresh.value = lerp(1.0, 1.4, h);
       post.grade.uniforms.uLift.value.setScalar(a.lift);
       post.render(t);
     } else renderer.render(scene, camera);

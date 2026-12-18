@@ -66,6 +66,13 @@ export const APPS = {
   },
 };
 
+// The climb's music. To use your own song, put it at public/music/heaven.mp3
+// (it then wins over the placeholder), or change url below.
+export const MUSIC = {
+  url: '/music/heaven.mp3',
+  credit: "Music: Handel's Hallelujah chorus, MIT Concert Choir, CC BY-SA, via Wikimedia Commons",
+};
+
 export const ORDER = ['career', 'mayor', 'fsu', 'lobola', 'sharp'];
 
 export function mailto(subject, body = '') {
