@@ -18,6 +18,7 @@ function hasWebGL() {
 }
 function showFallback() {
   $('intro').hidden = true;
+  $('finale').hidden = true;
   const ul = $('fallback-list');
   Object.values(APPS).forEach((a) => {
     const li = document.createElement('li');
