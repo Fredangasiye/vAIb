@@ -1,15 +1,20 @@
 import * as THREE from 'three';
-import { gsap } from 'gsap';
-import { APPS, STOPS, mailto } from './apps.js';
-import { buildWorld } from './world.js';
-import { careerCompass, mayorMeter, fsuStudio, plot, myLobola, sharpPost } from './buildings.js';
+import { EXRLoader } from 'three/examples/jsm/loaders/EXRLoader.js';
+import { APPS, ORDER, mailto } from './apps.js';
+import { buildPath, buildStairs, sampleAt, RISE } from './stairs.js';
+import { makeSky, makeClouds, makeMotes, makeBirds } from './sky.js';
+import { compass, meter, fsu, cow, plane } from './artifacts.js';
 import { makePost } from './post.js';
 import * as sfx from './audio.js';
 
 const $ = (id) => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
+const lerp = THREE.MathUtils.lerp;
+const clamp = THREE.MathUtils.clamp;
+const sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const damp = (a, b, rate, dt) => lerp(a, b, 1 - Math.exp(-rate * dt));
 
-// ---------- fallback when there's no WebGL ----------
+// ---------- no WebGL: a plain list ----------
 function hasWebGL() {
   try {
     const c = document.createElement('canvas');
@@ -18,24 +23,18 @@ function hasWebGL() {
 }
 function showFallback() {
   $('intro').hidden = true;
-  $('finale').hidden = true;
   const ul = $('fallback-list');
-  Object.values(APPS).forEach((a) => {
+  ORDER.map((k) => APPS[k]).forEach((a) => {
     const li = document.createElement('li');
     li.innerHTML = `<b>${a.name}</b><p>${a.pitch}</p>`;
     const link = document.createElement('a');
-    link.textContent = a.url ? `${a.tryLabel} →` : `${a.tryLabel} →`;
+    link.textContent = `${a.tryLabel} →`;
     link.href = a.url || mailto(`vaib: ${a.name} demo`);
     if (a.url) { link.target = '_blank'; link.rel = 'noopener'; }
     li.appendChild(link);
     ul.appendChild(li);
   });
   $('fallback').hidden = false;
-}
-if (!hasWebGL()) {
-  showFallback();
-} else {
-  start();
 }
 
 function pickTier() {
@@ -45,308 +44,300 @@ function pickTier() {
   let level = coarse ? 'mid' : 'high';
   if (mem <= 2 || cores <= 2) level = 'low';
   const forced = qs.get('q');
-  if (forced === 'low' || forced === 'mid' || forced === 'high') level = forced;
-  return tierFor(level);
-}
-function tierFor(level) {
+  if (['low', 'mid', 'high'].includes(forced)) level = forced;
   const dpr = window.devicePixelRatio || 1;
-  if (level === 'high') return { level, dpr: Math.min(dpr, 2), shadows: true, shadowSize: 2048, bloom: true, post: true, msaa: 4 };
-  if (level === 'mid') return { level, dpr: Math.min(dpr, 1.6), shadows: true, shadowSize: 1024, bloom: false, post: true, msaa: 0 };
-  return { level, dpr: Math.min(dpr, 1), shadows: false, shadowSize: 512, bloom: false, post: false, msaa: 0, low: true };
+  if (level === 'high') return { level, dpr: Math.min(dpr, 2), shadows: true, shadowSize: 2048, bloom: true, post: true, msaa: 4, clouds: 340, motes: 700 };
+  if (level === 'mid') return { level, dpr: Math.min(dpr, 1.5), shadows: true, shadowSize: 1024, bloom: false, post: true, msaa: 0, clouds: 230, motes: 400 };
+  return { level, dpr: Math.min(dpr, 1), shadows: false, shadowSize: 512, bloom: false, post: false, msaa: 0, clouds: 130, motes: 160 };
 }
 
-function start() {
-  let tier = pickTier();
+if (!hasWebGL()) showFallback();
+else start().catch((e) => { console.error(e); showFallback(); });
+
+async function start() {
+  const tier = pickTier();
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  // ---------- renderer, scene, camera ----------
+  // ---------- renderer ----------
   const renderer = new THREE.WebGLRenderer({ antialias: !tier.post, powerPreference: 'high-performance' });
   renderer.setPixelRatio(tier.dpr);
   renderer.setSize(innerWidth, innerHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMappingExposure = 1;
   renderer.shadowMap.enabled = tier.shadows;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   $('stage').appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#060608');
-  scene.fog = new THREE.Fog('#3b2b4c', 45, 150);
-  const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.15, 1200);
+  scene.fog = new THREE.FogExp2('#9aa3ad', 0.04);
+  const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.08, 2000);
 
-  const world = buildWorld(scene, tier);
-  const B = {
-    career: careerCompass(0),
-    mayor: mayorMeter(13),
-    fsu: fsuStudio(26),
-    plotA: plot('plotA', 37),
-    lobola: myLobola(49),
-    sharp: sharpPost(61),
-    plotB: plot('plotB', 72),
-  };
-  Object.values(B).forEach((b) => scene.add(b.group));
-  const hitList = [B.lobola.cowHit, ...Object.values(B).map((b) => b.hit)];
-  const hitOwner = new Map(Object.values(B).map((b) => [b.hit, b]));
+  // ---------- assets (all CC0) ----------
+  const tl = new THREE.TextureLoader();
+  const loadTex = (url, srgb) => new Promise((res, rej) => tl.load(url, (t) => {
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+    res(t);
+  }, undefined, rej));
+  const loadEXR = (url) => new Promise((res, rej) => new EXRLoader().load(url, res, undefined, rej));
+  const progress = (k) => { $('enter').textContent = k < 1 ? `Preparing the climb… ${Math.round(k * 100)}%` : 'Begin the climb'; };
+  let done = 0;
+  const track = (p) => p.then((v) => { done++; progress(done / 6); return v; });
+  progress(0);
+  const [color, rough, normal, normal2, cloudTex, skyHdr] = await Promise.all([
+    track(loadTex('/assets/stone_c.jpg', true)),
+    track(loadTex('/assets/stone_r.jpg', false)),
+    track(loadTex('/assets/stone_n.webp', false)),
+    track(loadTex('/assets/stone_n2.webp', false)),
+    track(loadTex('/assets/cloud.webp', true)),
+    track(loadEXR('/assets/sky.exr')),
+  ]);
+  cloudTex.wrapS = cloudTex.wrapT = THREE.ClampToEdgeWrapping;
+  skyHdr.mapping = THREE.EquirectangularReflectionMapping;
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const env = pmrem.fromEquirectangular(skyHdr).texture;
+  skyHdr.dispose();
+  pmrem.dispose();
+  scene.environment = env;
+  scene.environmentIntensity = 0.6;
 
+  // ---------- the world ----------
+  const path = buildPath();
+  const stairs = buildStairs(scene, path, { color, rough, normal, normal2 }, tier);
+  const summit = path.landings[path.landings.length - 1];
+  const topY = summit.y;
+  const sunDir = new THREE.Vector3(0.5, 0.3, -0.8).normalize();
+  const sky = makeSky(scene);
+  sky.mat.uniforms.uSun.value.copy(sunDir);
+
+  const sun = new THREE.DirectionalLight('#ffe2b8', 2);
+  sun.castShadow = tier.shadows;
+  sun.shadow.mapSize.set(tier.shadowSize, tier.shadowSize);
+  const sc = sun.shadow.camera;
+  sc.left = -14; sc.right = 14; sc.top = 14; sc.bottom = -14; sc.near = 1; sc.far = 90;
+  sun.shadow.bias = -0.0004;
+  sun.shadow.normalBias = 0.03;
+  scene.add(sun, sun.target);
+  const hemi = new THREE.HemisphereLight('#cfd8e6', '#5b5348', 0.35);
+  scene.add(hemi);
+  const findLight = new THREE.PointLight('#ffd9a8', 0, 6, 1.6);
+  scene.add(findLight);
+
+  // clouds: mist round the stairs, a sea of cloud below the top, high cloud above
+  const rnd = (() => { let a = 99; return () => ((a = (a * 16807) % 2147483647) / 2147483647); })();
+  const cl = [];
+  const tmpS = {};
+  const nMist = Math.round(tier.clouds * 0.55);
+  for (let i = 0; i < nMist; i++) {
+    const u = rnd() * (summit.u - 4);
+    sampleAt(path, u, tmpS);
+    const side = rnd() < 0.5 ? -1 : 1;
+    const r = new THREE.Vector3(-tmpS.dir.z, 0, tmpS.dir.x);
+    const over = rnd() < 0.09;
+    const d = over ? (rnd() - 0.5) * 4 : side * (7 + rnd() * 28);
+    cl.push({
+      x: tmpS.p.x + r.x * d + (rnd() - 0.5) * 6,
+      y: tmpS.p.y + (over ? 1 + rnd() * 4 : -8 + rnd() * 16),
+      z: tmpS.p.z + r.z * d + (rnd() - 0.5) * 6,
+      s: over ? 5 + rnd() * 6 : 7 + rnd() * 14,
+      r: rnd() * 6.28,
+      a: over ? 0.18 + rnd() * 0.2 : 0.3 + rnd() * 0.45,
+    });
+  }
+  const seaY = topY - 6.5;
+  const nSea = Math.round(tier.clouds * 0.35);
+  for (let i = 0; i < nSea; i++) {
+    const a = rnd() * Math.PI * 2;
+    const rr = 6 + Math.pow(rnd(), 0.6) * 230;
+    cl.push({ x: summit.center.x + Math.cos(a) * rr, y: seaY + (rnd() - 0.5) * 4, z: summit.center.z + Math.sin(a) * rr, s: 22 + rnd() * 40, r: rnd() * 6.28, a: 0.75 + rnd() * 0.25 });
+  }
+  const nHigh = tier.clouds - nMist - nSea;
+  for (let i = 0; i < nHigh; i++) {
+    const a = Math.atan2(sunDir.x, -sunDir.z) + (rnd() - 0.5) * 3.4;
+    const rr = 120 + rnd() * 260;
+    cl.push({ x: summit.center.x + Math.sin(a) * rr, y: topY + 20 + rnd() * 70, z: summit.center.z - Math.cos(a) * rr, s: 50 + rnd() * 70, r: rnd() * 6.28, a: 0.35 + rnd() * 0.35 });
+  }
+  // keep the space round each find clear, so nothing veils it
+  const plinths = path.landings.filter((L) => !L.top).map((L) => new THREE.Vector3(L.plinth.x, L.y + 1.6, L.plinth.z));
+  const clear = cl.filter((c) => plinths.every((p) => Math.hypot(c.x - p.x, c.y - p.y, c.z - p.z) > c.s * 0.6 + 6));
+  const clouds = makeClouds(scene, cloudTex, clear);
+  clouds.mat.uniforms.uSun.value.copy(sunDir);
+  clouds.mat.uniforms.uPartC.value.copy(summit.center);
+  const cloudOrder = { off: clouds.mesh.geometry.attributes.aOff, prm: clouds.mesh.geometry.attributes.aPrm, frame: 0 };
+  const motes = makeMotes(scene, tier.motes);
+  motes.mat.uniforms.uSun.value.copy(sunDir);
+  motes.mat.uniforms.uPx.value = tier.dpr;
+  const birds = makeBirds(scene, new THREE.Vector3(summit.center.x, seaY, summit.center.z));
+
+  // ---------- the five finds ----------
+  const makers = { career: compass, mayor: meter, fsu, lobola: cow, sharp: plane };
+  const finds = {};
+  path.landings.forEach((L) => {
+    if (L.top) return;
+    const f = makers[L.id]();
+    f.group.position.set(L.plinth.x, L.y + 1.62, L.plinth.z);
+    // turn to face the walk in, a little toward where you stand
+    const toC = new THREE.Vector3().subVectors(L.center, L.plinth);
+    f.group.rotation.y = Math.atan2(toC.x, toC.z);
+    f.landing = L;
+    scene.add(f.group);
+    finds[L.id] = f;
+  });
+  const hitList = Object.values(finds).map((f) => f.hit);
+
+  // ---------- post ----------
   let post = tier.post ? makePost(renderer, scene, camera, tier) : null;
 
-  // ---------- camera marks ----------
-  const N = STOPS.length;
-  const marks = {
-    open: [[-17, 9, 25], [3, 2.6, -4]],
-    career: [[0, 5.2, 16.5], [0, 3.6, -5]],
-    mayor: [[13, 9.4, 20], [13, 10, -6]],
-    fsu: [[26, 4.8, 16], [26, 3, -5]],
-    plotA: [[37, 5.2, 15.5], [37, 2.8, -5]],
-    lobola: [[49, 5.4, 15.5], [49, 2.1, -5]],
-    sharp: [[61, 9.4, 20], [61, 8.8, -5]],
-    plotB: [[72, 5.2, 15.5], [72, 2.8, -5]],
-    reveal: [[104, 48, 54], [36, -1, -6]],
-  };
-  const v3 = (a) => new THREE.Vector3(...a);
-  const posCurve = new THREE.CatmullRomCurve3(STOPS.map((s) => v3(marks[s.id][0])), false, 'centripetal');
-  const tgtCurve = new THREE.CatmullRomCurve3(STOPS.map((s) => v3(marks[s.id][1])), false, 'centripetal');
-
-  const pose = { pos: new THREE.Vector3(), tgt: new THREE.Vector3(), fov: 40 };
-  const sm = (a, b, x) => { const t = THREE.MathUtils.clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-  const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-
-  // The miniature view from above: the street as a model on the desk.
-  function setPose(s, out) {
-    const u = THREE.MathUtils.clamp(s / (N - 1), 0, 1);
-    posCurve.getPoint(u, out.pos);
-    tgtCurve.getPoint(u, out.tgt);
-    const aspect = camera.aspect;
-    if (aspect < 1) {
-      const r = THREE.MathUtils.clamp(s - (N - 2), 0, 1);
-      const m = 1 + (1 / aspect - 1) * THREE.MathUtils.lerp(0.5, 0.25, r);
-      out.pos.sub(out.tgt).multiplyScalar(m).add(out.tgt);
+  // ---------- atmosphere by height: dawn mist, inside the cloud, into the light ----------
+  const K = [
+    { h: 0.0, fog: '#5d6774', dens: 0.024, mix: 0.82, sun: 0.9, sunC: '#ffd7ae', env: 0.45, hemi: 0.35, exp: 1.0, rays: 0.55, wind: 0.45, cLit: '#e9edf2', cShade: '#7b8592', zen: '#5a7aa8', hor: '#d9c3ae', motes: 0.6, lift: 0 },
+    { h: 0.38, fog: '#848b95', dens: 0.026, mix: 0.82, sun: 1.6, sunC: '#ffdcb0', env: 0.6, hemi: 0.4, exp: 1.02, rays: 0.8, wind: 0.6, cLit: '#f4f1ec', cShade: '#959aa2', zen: '#5d7fb0', hor: '#e8ccb0', motes: 0.9, lift: 0 },
+    { h: 0.7, fog: '#c9c6c1', dens: 0.034, mix: 0.92, sun: 1.8, sunC: '#ffe4c0', env: 0.8, hemi: 0.5, exp: 1.04, rays: 0.95, wind: 0.75, cLit: '#ffffff', cShade: '#b3b4b6', zen: '#6a8cbd', hor: '#f0d8bc', motes: 1.0, lift: 0.01 },
+    { h: 0.86, fog: '#e2d6c6', dens: 0.02, mix: 0.6, sun: 2.8, sunC: '#ffdcae', env: 0.95, hemi: 0.55, exp: 1.0, rays: 0.85, wind: 0.85, cLit: '#fffaf2', cShade: '#c9c2b8', zen: '#4f7fc4', hor: '#f6d7b2', motes: 1.0, lift: 0.01 },
+    { h: 1.0, fog: '#f3e3cf', dens: 0.009, mix: 0.12, sun: 3.4, sunC: '#ffe0b4', env: 1.05, hemi: 0.6, exp: 0.98, rays: 0.7, wind: 0.7, cLit: '#ffffff', cShade: '#c8c3bd', zen: '#3e74c2', hor: '#f8dcbb', motes: 0.7, lift: 0.015 },
+  ];
+  const colKeys = ['fog', 'sunC', 'cLit', 'cShade', 'zen', 'hor'];
+  K.forEach((k) => colKeys.forEach((c) => (k[c] = new THREE.Color(k[c]))));
+  const A = {};
+  colKeys.forEach((c) => (A[c] = new THREE.Color()));
+  function atmos(h) {
+    h = clamp(h, 0, 1);
+    let i = 0;
+    while (i < K.length - 2 && h > K[i + 1].h) i++;
+    const a = K[i], b = K[i + 1];
+    const t = sm(a.h, b.h, h);
+    for (const k of Object.keys(a)) {
+      if (k === 'h') continue;
+      if (colKeys.includes(k)) A[k].copy(a[k]).lerp(b[k], t);
+      else A[k] = lerp(a[k], b[k], t);
     }
-    // swoop: rise and swing between stops instead of sliding flat
-    const f = s - Math.floor(s);
-    const arc = Math.sin(Math.PI * f) * (1 - THREE.MathUtils.clamp(s - (N - 2), 0, 1));
-    out.pos.y += arc * 4.5;
-    out.pos.z += arc * 3;
-    out.fov = aspect < 1 ? 46 : 38;
-    return out;
+    return A;
   }
 
-  // Street level: you walk down the south pavement and turn to face each building.
-  const LOOK_Y = { career: 4.6, mayor: 8.5, fsu: 3.3, plotA: 2.8, lobola: 2.6, sharp: 8, plotB: 2.8 };
-  const EYE = 1.65;
-  const standX = (st) => (st.id === 'open' ? -14 : st.id === 'reveal' ? 86 : st.x - 1.2);
-  const tmpA = new THREE.Vector3();
-  function walkPose(s, out) {
-    const portrait = camera.aspect < 1;
-    const i0 = THREE.MathUtils.clamp(Math.floor(s), 0, N - 2);
-    const f = THREE.MathUtils.clamp(s - i0, 0, 1);
-    const x = THREE.MathUtils.lerp(standX(STOPS[i0]), standX(STOPS[i0 + 1]), f);
-    const iN = THREE.MathUtils.clamp(Math.round(s), 0, N - 1);
-    const st = STOPS[iN];
-    const d = Math.abs(s - iN);
-    const hasB = LOOK_Y[st.id] !== undefined;
-    const w = hasB ? sm(0.46, 0.08, d) : 0;
-    const zWalk = 5.7;
-    const zStop = portrait ? 8.6 : 8.2;
-    out.pos.set(x, EYE, THREE.MathUtils.lerp(zWalk, zStop, w));
-    // looking down the road, a little toward the shops
-    tmpA.set(x + 30, 3.2, -0.5);
-    if (hasB) out.tgt.set(st.x, LOOK_Y[st.id], -6.2);
-    else out.tgt.copy(tmpA);
-    out.tgt.lerp(tmpA, 1 - w);
-    out.fov = portrait ? THREE.MathUtils.lerp(64, 70, w) : THREE.MathUtils.lerp(52, 50, w);
-    return out;
-  }
-
-  const pA = { pos: new THREE.Vector3(), tgt: new THREE.Vector3(), fov: 40 };
-  const pB = { pos: new THREE.Vector3(), tgt: new THREE.Vector3(), fov: 40 };
-  let viewK = qs.get('view') === 'set' ? 1 : 0; // 0 street level, 1 from above
-  function blendPose(a, b, k, out) {
-    out.pos.lerpVectors(a.pos, b.pos, k);
-    out.tgt.lerpVectors(a.tgt, b.tgt, k);
-    out.fov = THREE.MathUtils.lerp(a.fov, b.fov, k);
-    return out;
-  }
-  // Where the camera should be for position s along the street.
-  function streetPose(s, out = pose) {
-    walkPose(Math.min(s, N - 2), pA);
-    setPose(s, pB);
-    const k = ease(THREE.MathUtils.clamp(viewK, 0, 1));
-    blendPose(pA, pB, k, out);
-    if (k > 0 && k < 1) out.pos.y += Math.sin(Math.PI * k) * 10; // arc when switching views
-    // the end: crane up off the street to see the whole set on the desk
-    const r = THREE.MathUtils.clamp(s - (N - 2), 0, 1);
-    if (r > 0 && k < 1) {
-      setPose(s, pB);
-      const kr = ease(r);
-      const ky = 1 - Math.pow(1 - r, 3); // rise first, then pull away
-      const y = THREE.MathUtils.lerp(out.pos.y, pB.pos.y, ky);
-      out.pos.lerp(pB.pos, kr);
-      out.pos.y = y;
-      out.tgt.lerp(pB.tgt, kr);
-      out.fov = THREE.MathUtils.lerp(out.fov, pB.fov, kr);
-    }
-    return out;
-  }
-
-  // ---------- state ----------
+  // ---------- input: scroll, swipe, keys ----------
+  const total = path.total;
+  let u = 0, uT = 0, vel = 0;
   let mode = 'intro';
-  let s = 0, sT = 0;
-  let dropK = 1; // opening camera drop
-  let revealState = 0; // 0 none, 1 playing, 2 done
-  let moved = false;
-  const camPos = new THREE.Vector3();
-  const camTgt = new THREE.Vector3();
-  const fly = { pos: new THREE.Vector3(), tgt: new THREE.Vector3(), k: 0 };
-  streetPose(0);
-  camPos.copy(pose.pos);
-  camTgt.copy(pose.tgt);
+  let lastInput = -10;
+  let dragging = false, dragY = 0, dragX = 0, dragStartY = 0, dragStartX = 0, dragT = 0;
+  const lean = { x: 0, y: 0, tx: 0, ty: 0 };
+  let tNow = 0;
+  const startAt = qs.get('at');
+  if (startAt) {
+    const L = path.landings.find((l) => l.id === startAt);
+    if (L) u = uT = L.u;
+  }
+  if (qs.get('u')) u = uT = parseFloat(qs.get('u'));
 
-  // ---------- dock ----------
-  const track = $('track');
-  STOPS.forEach((st, i) => {
+  const push = (du) => {
+    if (mode !== 'walk') return;
+    uT = clamp(uT + du, 0, total);
+    lastInput = tNow;
+  };
+  addEventListener('wheel', (e) => {
+    if (mode !== 'walk') return;
+    e.preventDefault();
+    const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+    push(clamp(dy, -120, 120) * 0.006);
+  }, { passive: false });
+  addEventListener('keydown', (e) => {
+    if (mode !== 'walk' || /INPUT|TEXTAREA/.test(e.target.tagName)) return;
+    if (['ArrowDown', 'ArrowRight', ' ', 'PageDown', 'ArrowUp', 'ArrowLeft', 'PageUp'].includes(e.key)) {
+      e.preventDefault();
+      const fwd = ['ArrowDown', 'ArrowRight', ' ', 'PageDown'].includes(e.key) ? 1 : -1;
+      // jump to the next or previous find
+      const next = fwd > 0 ? path.landings.find((L) => L.u > uT + 0.3) : [...path.landings].reverse().find((L) => L.u < uT - 0.3);
+      uT = next ? next.u : fwd > 0 ? total : 0;
+      lastInput = tNow;
+    }
+  });
+  const stage = renderer.domElement;
+  stage.addEventListener('pointerdown', (e) => {
+    dragging = true;
+    dragY = dragStartY = e.clientY;
+    dragX = dragStartX = e.clientX;
+    dragT = performance.now();
+    vel = 0;
+    setLean(e);
+  });
+  addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'mouse' && !dragging) setLean(e);
+    if (!dragging) return;
+    const dy = e.clientY - dragY;
+    dragY = e.clientY;
+    dragX = e.clientX;
+    if (e.pointerType !== 'mouse') {
+      push(-dy * 0.016);
+      vel = -dy * 0.016 / Math.max(1 / 120, 1 / 60);
+      setLean(e);
+    }
+  });
+  addEventListener('pointerup', (e) => {
+    if (!dragging) return;
+    dragging = false;
+    const moved = Math.hypot(e.clientX - dragStartX, e.clientY - dragStartY);
+    if (moved < 8 && performance.now() - dragT < 500) tap(e);
+    else if (e.pointerType !== 'mouse') {
+      // fling: keep climbing a little after you let go
+      push(clamp(vel * 0.1, -4, 4));
+    }
+    if (e.pointerType !== 'mouse') { lean.tx = 0; lean.ty = 0; }
+  });
+  addEventListener('pointercancel', () => { dragging = false; lean.tx = 0; lean.ty = 0; });
+  function setLean(e) {
+    lean.tx = clamp((e.clientX / innerWidth) * 2 - 1, -1, 1);
+    lean.ty = clamp((e.clientY / innerHeight) * 2 - 1, -1, 1);
+  }
+  document.addEventListener('mouseleave', () => { lean.tx = 0; lean.ty = 0; });
+
+  const ray = new THREE.Raycaster();
+  function tap(e) {
+    if (mode !== 'walk') return;
+    const p = new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+    ray.setFromCamera(p, camera);
+    const hit = ray.intersectObjects(hitList, false)[0];
+    if (hit && hit.distance < 14) {
+      const f = finds[hit.object.userData.id];
+      f.poke();
+      // walk to it first if it's far, then open
+      if (Math.abs(f.landing.u - u) > 1.2) { uT = f.landing.u; lastInput = tNow; pendingOpen = f.landing.id; }
+      else openRoom(f.landing.id);
+    }
+  }
+  let pendingOpen = null;
+
+  // ---------- UI ----------
+  const dock = $('dock'), chip = $('chip'), trackEl = $('track');
+  const stopsUI = [...ORDER, 'summit'];
+  stopsUI.forEach((id) => {
     const b = document.createElement('button');
     b.setAttribute('role', 'tab');
-    b.setAttribute('aria-label', st.label || APPS[st.id]?.name || st.id);
-    b.addEventListener('click', () => go(i));
-    track.appendChild(b);
+    b.setAttribute('aria-label', id === 'summit' ? 'The top' : APPS[id].name);
+    b.addEventListener('click', () => {
+      const L = path.landings.find((l) => l.id === id);
+      if (L) { uT = L.u; lastInput = tNow; }
+    });
+    trackEl.appendChild(b);
   });
-  let chipFor = -1;
-  function updateDock() {
-    const i = Math.round(s);
-    const st = STOPS[i];
-    [...track.children].forEach((b, k) => b.setAttribute('aria-selected', k === i ? 'true' : 'false'));
-    const settled = Math.abs(s - i) < 0.3 && mode === 'street' && st.id !== 'reveal';
-    $('chip').classList.toggle('away', !settled);
-    if (chipFor !== i) {
-      chipFor = i;
-      const a = APPS[st.id];
-      $('chip-no').textContent = a ? a.no : st.idea ? '+' : '··';
-      $('chip-name').textContent = a ? a.name : st.label;
-      $('chip-line').textContent = a ? a.line : st.line;
-      $('chip-go').textContent = a ? 'Enter' : st.idea ? 'Build here' : 'Start';
-    }
-    const fin = st.id === 'reveal' && revealState === 2 && mode === 'street';
-    if ($('finale').classList.contains('on') !== fin) {
-      $('finale').classList.toggle('on', fin);
-      $('finale').setAttribute('aria-hidden', fin ? 'false' : 'true');
-    }
-  }
-  $('chip-go').addEventListener('click', () => {
-    const st = STOPS[Math.round(s)];
-    if (APPS[st.id]) enter(st.id);
-    else if (st.idea) openIdea();
-    else go(1);
-  });
-
-  function go(i) {
-    sT = THREE.MathUtils.clamp(i, 0, N - 1);
-    noteMove();
-  }
-  function noteMove() {
-    if (!moved) { moved = true; $('hint').classList.add('gone'); }
-  }
-
-  // ---------- input: wheel, swipe, keys, taps ----------
-  const pointer = { x: 0, y: 0 };
-  addEventListener('pointermove', (e) => {
-    if (e.pointerType !== 'mouse') return;
-    pointer.x = (e.clientX / innerWidth) * 2 - 1;
-    pointer.y = -((e.clientY / innerHeight) * 2 - 1);
-  });
-  const el = renderer.domElement;
-  let snapTimer = null;
-  addEventListener('wheel', (e) => {
-    if (mode !== 'street') return;
-    e.preventDefault();
-    const d = Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
-    sT = THREE.MathUtils.clamp(sT + d * 0.0016, 0, N - 1);
-    noteMove();
-    clearTimeout(snapTimer);
-    snapTimer = setTimeout(() => (sT = Math.round(sT)), 380);
-  }, { passive: false });
-
-  let drag = null;
-  const ray = new THREE.Raycaster();
-  const ndc = new THREE.Vector2();
-  el.addEventListener('pointerdown', (e) => {
-    if (mode !== 'street') return;
-    drag = { x: e.clientX, y: e.clientY, t: performance.now(), s0: sT, hist: [[performance.now(), sT]], moved: false, id: e.pointerId };
-    el.setPointerCapture(e.pointerId);
-  });
-  el.addEventListener('pointermove', (e) => {
-    if (drag && drag.id === e.pointerId) {
-      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
-      if (Math.hypot(dx, dy) > 10) drag.moved = true;
-      if (!drag.moved) return;
-      const dist = Math.abs(dy) > Math.abs(dx) ? -dy : -dx;
-      const k = 2.0 / Math.min(innerHeight, 900);
-      sT = THREE.MathUtils.clamp(drag.s0 + dist * k, 0, N - 1);
-      drag.hist.push([performance.now(), sT]);
-      if (drag.hist.length > 6) drag.hist.shift();
-      noteMove();
-    } else if (e.pointerType === 'mouse' && mode === 'street') {
-      hover(e);
-    }
-  });
-  const endDrag = (e) => {
-    if (!drag || drag.id !== e.pointerId) return;
-    const d = drag;
-    drag = null;
-    if (!d.moved && performance.now() - d.t < 450) { tap(e); return; }
-    const [t0, s0] = d.hist[0];
-    const [t1, s1] = d.hist[d.hist.length - 1];
-    const v = (s1 - s0) / Math.max(0.016, (t1 - t0) / 1000);
-    sT = THREE.MathUtils.clamp(Math.round(sT + THREE.MathUtils.clamp(v * 0.22, -1, 1)), 0, N - 1);
-  };
-  el.addEventListener('pointerup', endDrag);
-  el.addEventListener('pointercancel', endDrag);
-
-  addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') { closeRoom(); closeIdea(); return; }
-    if (mode !== 'street') return;
-    if (['ArrowDown', 'ArrowRight', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); go(Math.round(sT) + 1); }
-    if (['ArrowUp', 'ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); go(Math.round(sT) - 1); }
-    if (e.key === 'Enter' && document.activeElement === document.body) $('chip-go').click();
-  });
-
-  function pick(e) {
-    ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
-    ray.setFromCamera(ndc, camera);
-    const hits = ray.intersectObjects(hitList, false);
-    return hits[0]?.object || null;
-  }
-  let hovered = null;
-  let hoverThrottle = 0;
-  function hover(e) {
-    const now = performance.now();
-    if (now - hoverThrottle < 60) return;
-    hoverThrottle = now;
-    const o = pick(e);
-    const b = o ? (o.userData.cow ? B.lobola : hitOwner.get(o)) : null;
-    if (b !== hovered) {
-      hovered = b;
-      el.style.cursor = b ? 'pointer' : '';
-      if (b) sfx.tick();
-    }
-  }
-  function tap(e) {
-    const o = pick(e);
-    if (!o) return;
-    if (o.userData.cow) { B.lobola.poke(); sfx.moo(); return; }
-    const b = hitOwner.get(o);
-    if (!b) return;
-    const i = STOPS.findIndex((st) => st.id === b.id);
-    if (b.id.startsWith('plot')) { go(i); openIdea(); return; }
-    enter(b.id);
-  }
-
-  // ---------- inside a building ----------
-  const roomEl = $('room');
-  let roomFor = null;
-  function fillRoom(id) {
+  let chipId = null;
+  chip.classList.add('away');
+  function setChip(id) {
+    if (id === chipId) return;
+    chipId = id;
+    if (!id || id === 'summit') { chip.classList.add('away'); return; }
     const a = APPS[id];
+    $('chip-no').textContent = a.no;
+    $('chip-name').textContent = a.name;
+    $('chip-line').textContent = a.line;
+    chip.classList.remove('away');
+  }
+  $('chip-go').addEventListener('click', () => chipId && openRoom(chipId));
+
+  function openRoom(id) {
+    const a = APPS[id];
+    pendingOpen = null;
     $('room-over').textContent = `No. ${a.no} · ${a.kind}`;
     $('room-name').textContent = a.name;
     $('room-tag').textContent = a.tagline;
@@ -354,334 +345,314 @@ function start() {
     const ul = $('room-feats');
     ul.innerHTML = '';
     a.feats.forEach((f) => { const li = document.createElement('li'); li.textContent = f; ul.appendChild(li); });
-    const tryBtn = $('room-try');
-    tryBtn.textContent = a.tryLabel;
-    if (a.url) { tryBtn.href = a.url; tryBtn.target = '_blank'; }
-    else { tryBtn.href = mailto(`vaib: ${a.name} demo`, `Hi Fred,\n\nI saw ${a.name} on vaib and I'd like a demo.\n\n`); tryBtn.removeAttribute('target'); }
-    $('room-talk').href = mailto(`vaib: about ${a.name}`, `Hi Fred,\n\nI saw ${a.name} on vaib. `);
+    const tryA = $('room-try');
+    tryA.textContent = a.tryLabel;
+    if (a.url) { tryA.href = a.url; tryA.target = '_blank'; }
+    else { tryA.href = mailto(`vaib: ${a.name} demo`, `Hi Fred,\n\nI'd like to see a demo of ${a.name}.\n\n`); tryA.removeAttribute('target'); }
+    $('room-talk').href = mailto(`vaib: ${a.name}`, `Hi Fred,\n\nI found ${a.name} on the stairway and want to talk about it.\n\n`);
     $('room-note').textContent = a.note || '';
-  }
-  function enter(id) {
-    if (mode !== 'street') return;
-    const b = B[id];
-    const i = STOPS.findIndex((st) => st.id === id);
-    mode = 'flying';
-    roomFor = id;
-    fillRoom(id);
-    const anchor = b.anchor();
-    fly.pos.copy(camPos);
-    fly.tgt.copy(camTgt);
-    const endPos = anchor.clone().add(new THREE.Vector3(0, 0.15, 2.4));
-    sfx.whoosh(false, 1.1);
-    sfx.duckAmbience(true);
-    gsap.killTweensOf(fly.pos); gsap.killTweensOf(fly.tgt);
-    const tl = gsap.timeline();
-    tl.to(fly.tgt, { x: anchor.x, y: anchor.y, z: anchor.z, duration: 1.0, ease: 'power2.inOut' }, 0);
-    tl.to(fly.pos, { x: endPos.x, y: endPos.y, z: endPos.z, duration: 1.3, ease: 'power3.inOut' }, 0);
-    tl.to($('flash'), { opacity: 0.85, duration: 0.25, ease: 'power1.in' }, 1.0);
-    tl.add(() => {
-      s = sT = i;
-      roomEl.hidden = false;
-      requestAnimationFrame(() => roomEl.classList.add('on'));
-      mode = 'room';
-      $('room-close').focus({ preventScroll: true });
-    }, 1.25);
-    tl.to($('flash'), { opacity: 0, duration: 0.6, ease: 'power2.out' }, 1.3);
+    mode = 'room';
+    $('room').hidden = false;
+    requestAnimationFrame(() => $('room').classList.add('on'));
+    sfx.whoosh(1.0, 0.25, true);
   }
   function closeRoom() {
-    if (mode !== 'room') return;
-    roomEl.classList.remove('on');
-    setTimeout(() => (roomEl.hidden = true), 500);
-    mode = 'flying';
-    sfx.whoosh(true, 0.9);
-    sfx.duckAmbience(false);
-    const p = streetPose(s, { pos: new THREE.Vector3(), tgt: new THREE.Vector3(), fov: 40 });
-    const tl = gsap.timeline({ onComplete: () => { mode = 'street'; camPos.copy(fly.pos); camTgt.copy(fly.tgt); } });
-    tl.to(fly.pos, { x: p.pos.x, y: p.pos.y, z: p.pos.z, duration: 1.2, ease: 'power3.inOut' }, 0.1);
-    tl.to(fly.tgt, { x: p.tgt.x, y: p.tgt.y, z: p.tgt.z, duration: 1.1, ease: 'power2.inOut' }, 0.1);
+    $('room').classList.remove('on');
+    setTimeout(() => { $('room').hidden = true; }, 500);
+    mode = 'walk';
   }
   $('room-close').addEventListener('click', closeRoom);
-  roomEl.addEventListener('click', (e) => { if (e.target === roomEl) closeRoom(); });
+  $('room').addEventListener('click', (e) => { if (e.target.id === 'room') closeRoom(); });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && mode === 'room') closeRoom(); });
 
-  // ---------- "Your idea here" ----------
-  const ideaEl = $('idea');
-  function openIdea() {
-    if (mode !== 'street') return;
-    mode = 'idea';
-    sfx.whoosh(false, 0.6);
-    sfx.duckAmbience(true);
-    ideaEl.hidden = false;
-    requestAnimationFrame(() => ideaEl.classList.add('on'));
+  // the top
+  let arrived = false, partK = 0;
+  function arrive() {
+    if (arrived) return;
+    arrived = true;
+    sfx.arrive();
+    $('finale').hidden = false;
+    document.body.classList.add('at-top');
+    requestAnimationFrame(() => $('finale').classList.add('on'));
+    setChip(null);
   }
-  function closeIdea() {
-    if (mode !== 'idea') return;
-    ideaEl.classList.remove('on');
-    setTimeout(() => (ideaEl.hidden = true), 500);
-    sfx.duckAmbience(false);
-    mode = 'street';
+  function leaveTop() {
+    arrived = false;
+    document.body.classList.remove('at-top');
+    $('finale').classList.remove('on');
   }
-  $('idea-close').addEventListener('click', closeIdea);
-  ideaEl.addEventListener('click', (e) => { if (e.target === ideaEl) closeIdea(); });
-  $('idea-form').addEventListener('submit', (e) => {
+  $('finale-form').addEventListener('submit', (e) => {
     e.preventDefault();
     const f = new FormData(e.target);
-    const body = `Hi Fred,\n\nI saw vaib and I'd like something built.\n\nName: ${f.get('name')}\nBusiness: ${f.get('biz') || '-'}\n\nWhat I'd like:\n${f.get('what')}\n`;
-    location.href = mailto(`vaib: an idea from ${f.get('name')}`, body);
+    const body = `Hi Fred,\n\n${f.get('what')}\n\n${f.get('name') || ''}`;
+    location.href = mailto('vaib: build this for me', body);
   });
-  $('finale-idea').addEventListener('click', openIdea);
-  $('finale-again').addEventListener('click', () => go(0));
-  $('home').addEventListener('click', (e) => { e.preventDefault(); closeRoom(); closeIdea(); go(0); });
-
-  // ---------- street level or from above ----------
-  const viewBtn = $('view');
-  let viewTo = viewK;
-  function labelView() {
-    const above = viewTo > 0.5;
-    viewBtn.textContent = above ? 'Walk' : 'From above';
-    viewBtn.setAttribute('aria-label', above ? 'Walk down the street' : 'See the street from above');
-  }
-  labelView();
-  viewBtn.addEventListener('click', () => {
-    if (mode !== 'street') return;
-    const to = viewTo > 0.5 ? 0 : 1;
-    viewTo = to;
-    sfx.whoosh(to === 0, 1.2);
-    const o = { k: viewK };
-    gsap.to(o, { k: to, duration: reduceMotion ? 0.01 : 1.9, ease: 'none', onUpdate: () => (viewK = o.k) });
-    labelView();
-    noteMove();
+  $('finale-again').addEventListener('click', () => {
+    leaveTop();
+    uT = 0;
+    lastInput = tNow;
+    sfx.whoosh(2.2, 0.3, false);
   });
-
-  // ---------- sound toggle ----------
+  $('home').addEventListener('click', (e) => { e.preventDefault(); leaveTop(); if (mode === 'room') closeRoom(); uT = 0; });
   const muteBtn = $('mute');
-  function setMute(m) {
-    sfx.setMuted(m);
-    muteBtn.setAttribute('aria-pressed', m ? 'true' : 'false');
-    muteBtn.setAttribute('aria-label', m ? 'Sound on' : 'Sound off');
-  }
   muteBtn.addEventListener('click', () => {
-    if (!sfx.initAudio()) return;
-    sfx.resume();
-    sfx.startAmbience();
-    setMute(!sfx.isMuted());
+    const m = !sfx.isMuted();
+    sfx.setMuted(m);
+    muteBtn.setAttribute('aria-pressed', String(m));
+    muteBtn.setAttribute('aria-label', m ? 'Sound on' : 'Sound off');
   });
 
-  // ---------- the reveal: a hand places a new building ----------
-  const H = world.hand;
-  const placeAt = B.plotA.group.position.clone().add(new THREE.Vector3(0.6, 0, -0.2));
-  let revealTl = null;
-  function playReveal() {
-    revealState = 1;
-    H.hand.visible = true;
-    H.newB.visible = true;
-    const o = { y: 46, open: 0 };
-    const apply = () => {
-      H.newB.position.set(placeAt.x, o.y, placeAt.z);
-      H.hand.position.set(placeAt.x, o.y + 8.4 + o.open * 0.0, placeAt.z);
-      H.fingers.forEach((f) => (f.rotation.x = 0.25 - o.open * 0.7));
-      H.thumb.rotation.x = -0.35 + o.open * 0.7;
-    };
-    const lift = { y: 0 };
-    revealTl = gsap.timeline({ onUpdate: apply });
-    revealTl.to(o, { y: 0, duration: reduceMotion ? 0.01 : 2.4, ease: 'power2.out', delay: 0.6 });
-    revealTl.add(() => { sfx.chime(); B.plotA.blueprint.visible = false; }, '-=0.1');
-    revealTl.to(o, { open: 1, duration: 0.5, ease: 'power1.inOut' }, '+=0.25');
-    revealTl.to(lift, {
-      y: 70, duration: 1.8, ease: 'power2.in',
-      onUpdate: () => H.hand.position.set(placeAt.x, 8.4 + lift.y, placeAt.z),
-      onComplete: () => { H.hand.visible = false; revealState = 2; },
-    });
+  // ---------- begin ----------
+  let introK = 0; // the first slow move up to the bottom step
+  function begin(withSound) {
+    if (mode !== 'intro') return;
+    if (withSound) { sfx.initAudio(); sfx.resume(); sfx.start(); }
+    else { sfx.setMuted(true); muteBtn.setAttribute('aria-pressed', 'true'); }
+    $('intro').classList.add('gone');
+    setTimeout(() => { $('intro').hidden = true; }, 1300);
+    $('hud').hidden = false;
+    dock.hidden = false;
+    mode = 'walk';
+    introK = 0.0001;
   }
-  function resetReveal() {
-    if (revealTl) revealTl.kill();
-    revealTl = null;
-    revealState = 0;
-    H.hand.visible = false;
-    H.newB.visible = false;
-    B.plotA.blueprint.visible = true;
+  $('enter').disabled = false;
+  progress(1);
+  $('enter').addEventListener('click', () => begin(true));
+  $('enter-quiet').hidden = false;
+  $('enter-quiet').addEventListener('click', () => begin(false));
+  if (qs.get('shot')) { begin(false); introK = 1; }
+
+  // ---------- camera ----------
+  const S = {};
+  const eye = new THREE.Vector3();
+  const look = new THREE.Vector3();
+  let yaw = 0, pitch = 0.18, roll = 0;
+  let lastStep = 0, distAcc = 0;
+  let prevU = u;
+  let spd = 0;
+  sampleAt(path, u, S);
+  yaw = Math.atan2(S.dir.x, -S.dir.z);
+  const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+  const tmp = new THREE.Vector3();
+  const sunScreen = new THREE.Vector3();
+
+  function frameCamera(dt, t) {
+    // ease toward where the reader has scrolled to, with a speed limit
+    if (!dragging && tNow - lastInput > 0.4 && mode === 'walk') {
+      // landings hold you gently: settle on a find if you stop near one
+      for (const L of path.landings) {
+        if (Math.abs(uT - L.u) < 1.5) { uT = damp(uT, L.u, 3, dt); break; }
+      }
+    }
+    if (pendingOpen && Math.abs(u - uT) < 0.15) openRoom(pendingOpen);
+    const maxStep = 5.5 * dt;
+    let next = damp(u, uT, reduceMotion ? 8 : 2.6, dt);
+    next = clamp(next, u - maxStep, u + maxStep);
+    u = next;
+    const du = u - prevU;
+    prevU = u;
+    spd = damp(spd, Math.abs(du) / Math.max(dt, 1e-3), 6, dt);
+    const walkK = clamp(spd / 1.4, 0, 1);
+
+    sampleAt(path, u, S);
+    // footsteps: one for each step climbed; on flat ground every stride
+    if (S.seg.type === 'flight') {
+      const st = Math.floor(S.step + 0.5);
+      if (st !== lastStep) { lastStep = st; sfx.footstep(0.25 + walkK * 0.4); }
+    } else {
+      distAcc += Math.abs(du);
+      if (distAcc > 0.72) { distAcc = 0; sfx.footstep(0.2 + walkK * 0.3); }
+    }
+    // the body: step bob, side to side, breathing, the wind leaning on you
+    const ph = (S.seg.type === 'flight' ? S.step : u / 0.72) * Math.PI;
+    const bob = -Math.abs(Math.sin(ph)) * 0.05 * walkK;
+    const swayX = Math.sin(ph * 0.5) * 0.03 * walkK;
+    const breath = Math.sin(t * 1.15) * 0.008;
+    const gust = Math.sin(t * 0.23) * Math.sin(t * 0.61 + 1.3);
+    const right = tmp.set(-S.dir.z, 0, S.dir.x);
+    eye.copy(S.p);
+    eye.y += 1.66 + bob + breath;
+    eye.addScaledVector(right, swayX + lean.x * 0.08);
+
+    // where to look: up the steps; at a landing, turn to the find
+    let yawT = Math.atan2(S.dir.x, -S.dir.z);
+    let pitchT = S.seg.type === 'flight' ? 0.2 : 0.06;
+    let near = null, nearD = 1e9;
+    for (const L of path.landings) {
+      const d = Math.abs(u - L.u);
+      if (d < nearD) { nearD = d; near = L; }
+    }
+    const w = sm(2.6, 0.35, nearD);
+    if (near && !near.top) {
+      const f = finds[near.id];
+      tmp.copy(f.group.position).sub(eye);
+      const yawF = Math.atan2(tmp.x, -tmp.z);
+      const pitchF = Math.atan2(tmp.y, Math.hypot(tmp.x, tmp.z));
+      yawT = yawT + wrap(yawF - yawT) * w;
+      pitchT = lerp(pitchT, pitchF + 0.02, w);
+    } else if (near && near.top) {
+      // at the top, lift your eyes to the open sky and the sun
+      const yawS = Math.atan2(sunDir.x, -sunDir.z);
+      yawT = yawT + wrap(yawS - yawT) * w * 0.9;
+      pitchT = lerp(pitchT, 0.02, w);
+    }
+    yawT += -lean.x * 0.14;
+    pitchT += -lean.y * 0.09;
+    // the intro: drift in from behind and below, slowly
+    if (introK > 0 && introK < 1) {
+      introK = Math.min(1, introK + dt / 3.8);
+    }
+    const ik = 1 - Math.pow(1 - introK, 3);
+    eye.addScaledVector(S.dir, -(1 - ik) * 3.5);
+    eye.y += -(1 - ik) * 0.8;
+    pitchT += (1 - ik) * 0.25;
+
+    lean.x = damp(lean.x, lean.tx, 2.2, dt);
+    lean.y = damp(lean.y, lean.ty, 2.2, dt);
+    if (frameCamera.first === undefined) { frameCamera.first = false; yaw = yawT; pitch = pitchT; }
+    yaw += wrap(yawT - yaw) * (1 - Math.exp(-3.2 * dt));
+    pitch = damp(pitch, pitchT, 3.2, dt);
+    const rollT = -wrap(yawT - yaw) * 0.12 + gust * 0.006 + Math.sin(ph * 0.5) * 0.006 * walkK;
+    roll = damp(roll, rollT, 3, dt);
+
+    camera.position.copy(eye);
+    look.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)).add(eye);
+    camera.up.set(0, 1, 0);
+    camera.lookAt(look);
+    camera.rotateZ(roll);
+    const portrait = camera.aspect < 1;
+    const fovT = (portrait ? 66 : 52) + walkK * 2.5 + (near && near.top ? w * 4 : 0);
+    camera.fov = damp(camera.fov, fovT, 3, dt);
+    camera.updateProjectionMatrix();
+
+    return { near, nearD, w, walkK, gust };
   }
 
-  // ---------- resize ----------
+  // ---------- loop ----------
+  const clock = new THREE.Clock();
+  let shadowAcc = 0;
   function resize() {
-    const w = innerWidth, h = innerHeight;
-    camera.aspect = w / h;
+    camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
-    renderer.setPixelRatio(tier.dpr);
-    renderer.setSize(w, h);
-    if (post) post.setSize(w, h, tier.dpr);
+    renderer.setSize(innerWidth, innerHeight);
+    if (post) post.setSize(innerWidth, innerHeight);
+    if (post) post.rays.uniforms.uAspect.value = camera.aspect;
   }
   addEventListener('resize', resize);
   resize();
 
-  // ---------- quality: step down if the device struggles ----------
-  let perf = { n: 0, sum: 0, checked: 0 };
-  function downgrade() {
-    if (tier.level === 'high') tier = tierFor('mid');
-    else if (tier.level === 'mid') tier = tierFor('low');
-    else return;
-    if (post && !tier.post) post = null;
-    else if (tier.post) post = makePost(renderer, scene, camera, tier);
-    if (!tier.shadows) world.sun.castShadow = false;
-    resize();
-  }
-
-  // ---------- the loop ----------
-  const clock = new THREE.Clock();
-  let tAll = 0;
-  const tmpTgt = new THREE.Vector3();
-  const tmpB = new THREE.Vector3();
-  const motion = { speed: 0, dist: 0, yaw: 0, bank: 0, px: 0, py: 0 };
-  function frame() {
-    const dt = Math.min(clock.getDelta(), 0.05);
-    tAll += dt;
-
-    if (mode === 'street' || mode === 'intro' || mode === 'idea') {
-      const sPrev = s;
-      s += (sT - s) * (1 - Math.exp(-dt * (reduceMotion ? 12 : 2.6)));
-      if (Math.abs(sT - s) < 0.0005) s = sT;
-      const speed = Math.abs(s - sPrev) / Math.max(dt, 1e-3); // stops per second
-      motion.speed += (Math.min(speed, 1.5) - motion.speed) * Math.min(1, dt * 6);
-      streetPose(s);
-      // the opening: crane down from above the set to the street
-      if (dropK > 0) {
-        const k = dropK * dropK;
-        tmpA.set(-6, 46, 34);
-        pose.pos.lerp(tmpA, k);
-        pose.tgt.lerp(tmpB.set(14, 0, -6), k);
-        pose.fov = THREE.MathUtils.lerp(pose.fov, 42, k);
-      }
-      camPos.copy(pose.pos);
-      camTgt.copy(pose.tgt);
-      const walkK = (1 - ease(THREE.MathUtils.clamp(viewK, 0, 1))) * (1 - THREE.MathUtils.clamp(s - (N - 2), 0, 1) * 1.5);
-      const wk = Math.max(0, walkK);
-      // footsteps: bob, sway and a little roll while walking
-      motion.dist += motion.speed * dt * 6;
-      const step = motion.speed > 0.05 ? 1 : 0;
-      const amp = THREE.MathUtils.clamp(motion.speed * 1.6, 0, 1) * wk;
-      camPos.y += Math.abs(Math.sin(motion.dist * Math.PI)) * 0.09 * amp - 0.03 * amp;
-      camPos.z += Math.sin(motion.dist * Math.PI) * 0.05 * amp;
-      // breathing, handheld when still, slow drift from above
-      camPos.x += Math.sin(tAll * 0.31) * (0.04 * wk + 0.25 * (1 - wk));
-      camPos.y += Math.sin(tAll * 0.43) * (0.025 * wk + 0.12 * (1 - wk));
-      camTgt.y += Math.sin(tAll * 0.27 + 1) * 0.05 * wk;
-      // look a little toward the pointer
-      motion.px += (pointer.x - motion.px) * Math.min(1, dt * 3);
-      motion.py += (pointer.y - motion.py) * Math.min(1, dt * 3);
-      const dist = camPos.distanceTo(camTgt);
-      tmpB.subVectors(camTgt, camPos).normalize();
-      tmpA.set(-tmpB.z, 0, tmpB.x).normalize();
-      camTgt.addScaledVector(tmpA, motion.px * dist * 0.08);
-      camTgt.y += motion.py * dist * 0.05;
-      camera.position.copy(camPos);
-      camera.lookAt(camTgt);
-      // bank into head turns and give each footstep a slight roll
-      const yaw = Math.atan2(tmpB.x, tmpB.z);
-      let dy = yaw - motion.yaw;
-      dy = Math.atan2(Math.sin(dy), Math.cos(dy));
-      motion.yaw = yaw;
-      motion.bank += (THREE.MathUtils.clamp(dy / Math.max(dt, 1e-3), -2, 2) * 0.035 - motion.bank) * Math.min(1, dt * 4);
-      camera.rotateZ(motion.bank * wk + Math.sin(motion.dist * Math.PI * 0.5) * 0.006 * amp * step);
-      // a touch of speed in the lens
-      const fov = pose.fov + motion.speed * 5 * wk;
-      if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
-    } else {
-      camera.position.copy(fly.pos);
-      tmpTgt.copy(fly.tgt);
-      camera.lookAt(tmpTgt);
-    }
-
-    // reveal factor
-    const r = THREE.MathUtils.clamp(s - (N - 2), 0, 1);
-    const kf = THREE.MathUtils.clamp(viewK, 0, 1);
-    scene.fog.far = THREE.MathUtils.lerp(THREE.MathUtils.lerp(125, 150, kf), 1100, r * r);
-    scene.fog.near = THREE.MathUtils.lerp(THREE.MathUtils.lerp(28, 45, kf), 400, r * r);
-    if (s > N - 1.12 && revealState === 0 && mode === 'street') playReveal();
-    if (s < N - 1.6 && revealState !== 0) resetReveal();
-
-    // keep the shadow box near the camera
-    if (world.sun.castShadow) {
-      const cx = THREE.MathUtils.clamp((camPos.x + camTgt.x) / 2 + 4, -10, 82);
-      world.sun.position.set(cx - 30, 22, 18);
-      world.sun.target.position.set(cx, 0, -4);
-      const c = world.sun.shadow.camera;
-      const big = r > 0.4;
-      const span = big ? 70 : 30;
-      if (c.right !== span) { c.left = -span; c.right = span; c.top = big ? 50 : 26; c.bottom = big ? -40 : -20; c.updateProjectionMatrix(); }
-      if (big) { world.sun.position.set(36 - 40, 40, 30); world.sun.target.position.set(36, 0, -4); }
-    }
-
-    // buildings
-    const near = (id) => {
-      const i = STOPS.findIndex((st) => st.id === id);
-      return 1 - THREE.MathUtils.clamp(Math.abs(s - i), 0, 1);
-    };
-    Object.values(B).forEach((b) => {
-      b.update(tAll, dt, camera, near(b.id), b.id === 'sharp' ? sfx.flip : null);
-      const hov = hovered === b ? 1.2 : 0;
-      b.lit.forEach((m) => (m.material.emissiveIntensity = 2.0 + Math.sin(tAll * 2 + b.group.position.x) * 0.35 + hov));
+  const sortIdx = [];
+  function sortClouds() {
+    // draw the far clouds first so the near ones lie over them
+    const off = cloudOrder.off.array, prm = cloudOrder.prm.array;
+    const n = off.length / 3;
+    if (!sortIdx.length) for (let i = 0; i < n; i++) sortIdx.push(i);
+    const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z;
+    const d = new Float32Array(n);
+    for (let i = 0; i < n; i++) { const a = off[i * 3] - cx, b = off[i * 3 + 1] - cy, c = off[i * 3 + 2] - cz; d[i] = a * a + b * b + c * c; }
+    const idx = sortIdx.map((_, i) => i).sort((a, b) => d[b] - d[a]);
+    const o2 = off.slice(), p2 = prm.slice();
+    idx.forEach((src, k) => {
+      off[k * 3] = o2[src * 3]; off[k * 3 + 1] = o2[src * 3 + 1]; off[k * 3 + 2] = o2[src * 3 + 2];
+      p2.subarray(src * 4, src * 4 + 4).forEach((v, j) => (prm[k * 4 + j] = v));
     });
-    world.update(tAll, dt);
+    cloudOrder.off.needsUpdate = true;
+    cloudOrder.prm.needsUpdate = true;
+  }
 
-    // tilt-shift: stronger in the reveal, to sell the miniature
+  renderer.setAnimationLoop(() => {
+    const dt = Math.min(clock.getDelta(), 1 / 20);
+    tNow += dt;
+    const t = tNow;
+    const st = frameCamera(dt, t);
+    const h = clamp((camera.position.y - 1.6) / topY, 0, 1.05);
+    const a = atmos(h);
+    // mist rolls: the density breathes slowly so the light comes and goes
+    const roll2 = 1 + Math.sin(t * 0.11) * 0.12 + Math.sin(t * 0.37 + 2) * 0.06;
+    scene.fog.color.copy(a.fog);
+    scene.fog.density = a.dens * roll2;
+    renderer.toneMappingExposure = a.exp;
+    scene.environmentIntensity = a.env;
+    hemi.intensity = a.hemi;
+    sun.color.copy(a.sunC);
+    sun.intensity = a.sun * (0.85 + 0.15 * (1 - (roll2 - 1) * 4));
+    // sun and its shadow box ride along with you
+    sun.target.position.copy(camera.position);
+    sun.position.copy(camera.position).addScaledVector(sunDir, 45);
+    if (tier.shadows) {
+      const sz = sc.right * 2 / tier.shadowSize;
+      sun.position.x = Math.round(sun.position.x / sz) * sz;
+      sun.position.z = Math.round(sun.position.z / sz) * sz;
+    }
+    const su = sky.mat.uniforms;
+    sky.mesh.position.copy(camera.position);
+    su.uFog.value.copy(a.fog);
+    su.uFogMix.value = clamp(a.mix * roll2, 0, 1);
+    su.uZenith.value.copy(a.zen);
+    su.uHorizon.value.copy(a.hor);
+    su.uBelow.value.copy(a.cLit).multiplyScalar(0.92);
+    su.uSunCol.value.copy(a.sunC);
+    const cu = clouds.mat.uniforms;
+    cu.uTime.value = t;
+    cu.uFog.value.copy(a.fog);
+    cu.uFogD.value = a.dens * 0.55;
+    cu.uLit.value.copy(a.cLit);
+    cu.uShade.value.copy(a.cShade);
+    cu.uSunCol.value.copy(a.sunC);
+    cu.uWind.value.set(1, 0, 0.35).multiplyScalar(0.6 + a.wind);
+    // part the clouds as you reach the top
+    const partT = st.near && st.near.top ? st.w : 0;
+    partK = damp(partK, partT, 0.9, dt);
+    cu.uPart.value = partK;
+    if ((cloudOrder.frame++ & 15) === 0) sortClouds();
+    motes.mat.uniforms.uTime.value = t;
+    motes.mat.uniforms.uCam.value.copy(camera.position);
+    motes.mat.uniforms.uAmt.value = a.motes;
+    motes.mat.uniforms.uWind.value.set(0.6, 0.05, 0.2).multiplyScalar(0.5 + a.wind);
+    birds.update(t);
+    birds.group.visible = h > 0.6;
+
+    // the finds: animate the near ones, light the nearest
+    Object.values(finds).forEach((f) => {
+      const d = f.group.position.distanceTo(camera.position);
+      if (d > 30) return;
+      f.holder.position.y = Math.sin(t * 1.1 + f.landing.index) * 0.04;
+      f.update(t, dt, d < 12);
+    });
+    if (st.near && !st.near.top) {
+      const f = finds[st.near.id];
+      tmp.copy(camera.position).sub(f.group.position).normalize();
+      findLight.position.copy(f.group.position).addScaledVector(tmp, 0.9);
+      findLight.position.y += 0.5;
+      findLight.intensity = damp(findLight.intensity, 3.2 * sm(6, 1, st.nearD), 4, dt);
+    }
+    // the chip names the find you're standing at
+    if (mode === 'walk') {
+      const at = st.near && st.nearD < 1.4 ? st.near.id : null;
+      setChip(at);
+      if (at && at !== frameCamera.lastAt) { if (at !== 'summit') sfx.chime(74 + (st.near.index % 3) * 2); }
+      frameCamera.lastAt = at;
+      if (st.near && st.near.top && st.nearD < 1.0) arrive();
+      else if (arrived && st.nearD > 2.5) leaveTop();
+    }
+    const tabs = trackEl.children;
+    let cur = -1;
+    path.landings.forEach((L, i) => { if (u >= L.u - 1.4) cur = i; });
+    for (let i = 0; i < tabs.length; i++) tabs[i].setAttribute('aria-selected', String(i === cur));
+    if (u > 2) $('hint').classList.add('gone');
+
+    const g = sfx.update(t, { wind: a.wind, height: h }) || 0;
+
     if (post) {
-      const kv = ease(THREE.MathUtils.clamp(viewK, 0, 1));
-      post.set(THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.47, 0.5, kv), 0.56, r), THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.24, 0.11, kv), 0.07, r), THREE.MathUtils.lerp(THREE.MathUtils.lerp(1.1, 2.6, kv), 4.2, r));
-      post.render(tAll);
+      sunScreen.copy(camera.position).addScaledVector(sunDir, 500).project(camera);
+      const r = post.rays.uniforms;
+      r.uSun.value.set((sunScreen.x + 1) / 2, (sunScreen.y + 1) / 2);
+      const facing = sunScreen.z < 1 ? 1 : 0;
+      r.uOn.value = damp(r.uOn.value, facing, 4, dt);
+      r.uAmt.value = a.rays * (0.85 + g * 0.15);
+      r.uThresh.value = lerp(0.75, 1.1, h);
+      post.grade.uniforms.uLift.value.setScalar(a.lift);
+      post.render(t);
     } else renderer.render(scene, camera);
-
-    updateDock();
-
-    // performance check, a few seconds after the opening
-    if (mode !== 'intro' && tAll > 4 && perf.checked < 2) {
-      perf.n++; perf.sum += dt;
-      if (perf.n >= 90) {
-        const avg = perf.sum / perf.n;
-        perf = { n: 0, sum: 0, checked: perf.checked + 1 };
-        if (avg > 1 / 36) downgrade();
-      }
-    }
-    requestAnimationFrame(frame);
-  }
-
-  // ---------- opening ----------
-  renderer.compile(scene, camera);
-  requestAnimationFrame(frame);
-  const enterBtn = $('enter');
-  setTimeout(() => {
-    enterBtn.disabled = false;
-    enterBtn.textContent = 'Tap to enter';
-    $('enter-quiet').hidden = false;
-  }, 300);
-
-  function begin(withSound) {
-    enterBtn.disabled = true;
-    if (sfx.initAudio()) {
-      sfx.resume();
-      if (!withSound) setMute(true);
-      sfx.clap();
-    }
-    $('intro').querySelector('.slate').classList.add('snap');
-    setTimeout(() => {
-      gsap.fromTo($('flash'), { opacity: 0.9 }, { opacity: 0, duration: 0.9, ease: 'power2.out' });
-      $('intro').classList.add('gone');
-      $('hud').hidden = false;
-      $('dock').hidden = false;
-      mode = 'street';
-      sfx.startAmbience();
-      const d = { k: 1 };
-      gsap.to(d, { k: 0, duration: reduceMotion ? 0.01 : 3.0, ease: 'power3.inOut', onUpdate: () => (dropK = d.k) });
-      setTimeout(() => ($('intro').hidden = true), 1300);
-    }, 420);
-  }
-  enterBtn.addEventListener('click', () => begin(true));
-  $('enter-quiet').addEventListener('click', () => begin(false));
-
-  // a small debug hook for screenshots: ?stop=4 jumps to a mark after entering
-  const jump = qs.get('stop');
-  if (jump !== null) {
-    setTimeout(() => {
-      begin(false);
-      setTimeout(() => { s = sT = +jump; dropK = 0; noteMove(); }, 600);
-    }, 400);
-  }
+  });
 }

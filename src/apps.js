@@ -1,4 +1,4 @@
-// The street, in order. Each stop is a camera mark on the set.
+// The five finds on the stairway, in the order you meet them.
 export const FRED_EMAIL = 'Fred@vaib.co.za';
 
 export const APPS = {
@@ -66,18 +66,7 @@ export const APPS = {
   },
 };
 
-// Camera marks. x is where along the street the stop sits.
-export const STOPS = [
-  { id: 'open', x: -4, label: 'The street', line: 'Swipe up to walk' },
-  { id: 'career', x: 0 },
-  { id: 'mayor', x: 13 },
-  { id: 'fsu', x: 26 },
-  { id: 'plotA', x: 37, label: 'Your idea here', line: 'An empty plot, ready to build', idea: true },
-  { id: 'lobola', x: 49 },
-  { id: 'sharp', x: 61 },
-  { id: 'plotB', x: 72, label: 'Your idea here', line: 'An empty plot, ready to build', idea: true },
-  { id: 'reveal', x: 36, label: 'The Set', line: 'Every building started as an idea' },
-];
+export const ORDER = ['career', 'mayor', 'fsu', 'lobola', 'sharp'];
 
 export function mailto(subject, body = '') {
   return `mailto:${FRED_EMAIL}?subject=${encodeURIComponent(subject)}${body ? `&body=${encodeURIComponent(body)}` : ''}`;

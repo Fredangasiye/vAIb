@@ -1,9 +1,13 @@
-# vaib: The Set
+# vaib · The Stairway
 
-A miniature Joburg street at dusk. Every building is one of Fred's AI apps.
+Fred's AI apps as a climb: scroll or swipe up worn stone stairs into the clouds,
+find each app as an object on a landing, and reach open sky at the top.
 
-- `npm install`
-- `npm run dev` to work on it
-- `npm run build` makes `dist/` (Vercel does this)
-
-Add `?q=low` to force the light version, `?stop=3` to jump to a building.
+- Vite + three.js, vanilla JS. `npm run dev` / `npm run build`.
+- Stairs, plinths and the five finds are made in code (`src/stairs.js`, `src/artifacts.js`).
+  The gold cow is sculpted as a distance field and meshed with marching cubes.
+- Sky, clouds, mist, dust and birds: `src/sky.js`. Light shafts and grade: `src/post.js`.
+- Sound is made live with Web Audio (`src/audio.js`): wind, footsteps, a choir pad, chimes.
+- Free CC0 assets in `public/assets`: Poly Haven HDRI (sky.exr), cloud sprite and normal maps
+  (via @pmndrs/assets); stone colour and roughness maps made by `tools/stone.py`.
+- Debug: `?at=career|mayor|fsu|lobola|sharp|summit`, `?u=metres`, `?q=low|mid|high`, `?shot=1`.
