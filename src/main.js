@@ -73,7 +73,7 @@ function start() {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#060608');
   scene.fog = new THREE.Fog('#3b2b4c', 45, 150);
-  const camera = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, 0.4, 1200);
+  const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.15, 1200);
 
   const world = buildWorld(scene, tier);
   const B = {
@@ -108,17 +108,84 @@ function start() {
   const posCurve = new THREE.CatmullRomCurve3(STOPS.map((s) => v3(marks[s.id][0])), false, 'centripetal');
   const tgtCurve = new THREE.CatmullRomCurve3(STOPS.map((s) => v3(marks[s.id][1])), false, 'centripetal');
 
-  const pose = { pos: new THREE.Vector3(), tgt: new THREE.Vector3() };
-  function streetPose(s, out = pose) {
+  const pose = { pos: new THREE.Vector3(), tgt: new THREE.Vector3(), fov: 40 };
+  const sm = (a, b, x) => { const t = THREE.MathUtils.clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+
+  // The miniature view from above: the street as a model on the desk.
+  function setPose(s, out) {
     const u = THREE.MathUtils.clamp(s / (N - 1), 0, 1);
     posCurve.getPoint(u, out.pos);
     tgtCurve.getPoint(u, out.tgt);
-    // portrait screens see less width, so step back
     const aspect = camera.aspect;
     if (aspect < 1) {
       const r = THREE.MathUtils.clamp(s - (N - 2), 0, 1);
       const m = 1 + (1 / aspect - 1) * THREE.MathUtils.lerp(0.5, 0.25, r);
       out.pos.sub(out.tgt).multiplyScalar(m).add(out.tgt);
+    }
+    // swoop: rise and swing between stops instead of sliding flat
+    const f = s - Math.floor(s);
+    const arc = Math.sin(Math.PI * f) * (1 - THREE.MathUtils.clamp(s - (N - 2), 0, 1));
+    out.pos.y += arc * 4.5;
+    out.pos.z += arc * 3;
+    out.fov = aspect < 1 ? 46 : 38;
+    return out;
+  }
+
+  // Street level: you walk down the south pavement and turn to face each building.
+  const LOOK_Y = { career: 4.6, mayor: 8.5, fsu: 3.3, plotA: 2.8, lobola: 2.6, sharp: 8, plotB: 2.8 };
+  const EYE = 1.65;
+  const standX = (st) => (st.id === 'open' ? -14 : st.id === 'reveal' ? 86 : st.x - 1.2);
+  const tmpA = new THREE.Vector3();
+  function walkPose(s, out) {
+    const portrait = camera.aspect < 1;
+    const i0 = THREE.MathUtils.clamp(Math.floor(s), 0, N - 2);
+    const f = THREE.MathUtils.clamp(s - i0, 0, 1);
+    const x = THREE.MathUtils.lerp(standX(STOPS[i0]), standX(STOPS[i0 + 1]), f);
+    const iN = THREE.MathUtils.clamp(Math.round(s), 0, N - 1);
+    const st = STOPS[iN];
+    const d = Math.abs(s - iN);
+    const hasB = LOOK_Y[st.id] !== undefined;
+    const w = hasB ? sm(0.46, 0.08, d) : 0;
+    const zWalk = 5.7;
+    const zStop = portrait ? 8.6 : 8.2;
+    out.pos.set(x, EYE, THREE.MathUtils.lerp(zWalk, zStop, w));
+    // looking down the road, a little toward the shops
+    tmpA.set(x + 30, 3.2, -0.5);
+    if (hasB) out.tgt.set(st.x, LOOK_Y[st.id], -6.2);
+    else out.tgt.copy(tmpA);
+    out.tgt.lerp(tmpA, 1 - w);
+    out.fov = portrait ? THREE.MathUtils.lerp(64, 70, w) : THREE.MathUtils.lerp(52, 50, w);
+    return out;
+  }
+
+  const pA = { pos: new THREE.Vector3(), tgt: new THREE.Vector3(), fov: 40 };
+  const pB = { pos: new THREE.Vector3(), tgt: new THREE.Vector3(), fov: 40 };
+  let viewK = qs.get('view') === 'set' ? 1 : 0; // 0 street level, 1 from above
+  function blendPose(a, b, k, out) {
+    out.pos.lerpVectors(a.pos, b.pos, k);
+    out.tgt.lerpVectors(a.tgt, b.tgt, k);
+    out.fov = THREE.MathUtils.lerp(a.fov, b.fov, k);
+    return out;
+  }
+  // Where the camera should be for position s along the street.
+  function streetPose(s, out = pose) {
+    walkPose(Math.min(s, N - 2), pA);
+    setPose(s, pB);
+    const k = ease(THREE.MathUtils.clamp(viewK, 0, 1));
+    blendPose(pA, pB, k, out);
+    if (k > 0 && k < 1) out.pos.y += Math.sin(Math.PI * k) * 10; // arc when switching views
+    // the end: crane up off the street to see the whole set on the desk
+    const r = THREE.MathUtils.clamp(s - (N - 2), 0, 1);
+    if (r > 0 && k < 1) {
+      setPose(s, pB);
+      const kr = ease(r);
+      const ky = 1 - Math.pow(1 - r, 3); // rise first, then pull away
+      const y = THREE.MathUtils.lerp(out.pos.y, pB.pos.y, ky);
+      out.pos.lerp(pB.pos, kr);
+      out.pos.y = y;
+      out.tgt.lerp(pB.tgt, kr);
+      out.fov = THREE.MathUtils.lerp(out.fov, pB.fov, kr);
     }
     return out;
   }
@@ -182,6 +249,12 @@ function start() {
   }
 
   // ---------- input: wheel, swipe, keys, taps ----------
+  const pointer = { x: 0, y: 0 };
+  addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse') return;
+    pointer.x = (e.clientX / innerWidth) * 2 - 1;
+    pointer.y = -((e.clientY / innerHeight) * 2 - 1);
+  });
   const el = renderer.domElement;
   let snapTimer = null;
   addEventListener('wheel', (e) => {
@@ -322,7 +395,7 @@ function start() {
     mode = 'flying';
     sfx.whoosh(true, 0.9);
     sfx.duckAmbience(false);
-    const p = streetPose(s, { pos: new THREE.Vector3(), tgt: new THREE.Vector3() });
+    const p = streetPose(s, { pos: new THREE.Vector3(), tgt: new THREE.Vector3(), fov: 40 });
     const tl = gsap.timeline({ onComplete: () => { mode = 'street'; camPos.copy(fly.pos); camTgt.copy(fly.tgt); } });
     tl.to(fly.pos, { x: p.pos.x, y: p.pos.y, z: p.pos.z, duration: 1.2, ease: 'power3.inOut' }, 0.1);
     tl.to(fly.tgt, { x: p.tgt.x, y: p.tgt.y, z: p.tgt.z, duration: 1.1, ease: 'power2.inOut' }, 0.1);
@@ -358,6 +431,26 @@ function start() {
   $('finale-idea').addEventListener('click', openIdea);
   $('finale-again').addEventListener('click', () => go(0));
   $('home').addEventListener('click', (e) => { e.preventDefault(); closeRoom(); closeIdea(); go(0); });
+
+  // ---------- street level or from above ----------
+  const viewBtn = $('view');
+  let viewTo = viewK;
+  function labelView() {
+    const above = viewTo > 0.5;
+    viewBtn.textContent = above ? 'Walk' : 'From above';
+    viewBtn.setAttribute('aria-label', above ? 'Walk down the street' : 'See the street from above');
+  }
+  labelView();
+  viewBtn.addEventListener('click', () => {
+    if (mode !== 'street') return;
+    const to = viewTo > 0.5 ? 0 : 1;
+    viewTo = to;
+    sfx.whoosh(to === 0, 1.2);
+    const o = { k: viewK };
+    gsap.to(o, { k: to, duration: reduceMotion ? 0.01 : 1.9, ease: 'none', onUpdate: () => (viewK = o.k) });
+    labelView();
+    noteMove();
+  });
 
   // ---------- sound toggle ----------
   const muteBtn = $('mute');
@@ -412,7 +505,6 @@ function start() {
   function resize() {
     const w = innerWidth, h = innerHeight;
     camera.aspect = w / h;
-    camera.fov = camera.aspect < 1 ? 46 : 38;
     camera.updateProjectionMatrix();
     renderer.setPixelRatio(tier.dpr);
     renderer.setSize(w, h);
@@ -437,24 +529,61 @@ function start() {
   const clock = new THREE.Clock();
   let tAll = 0;
   const tmpTgt = new THREE.Vector3();
+  const tmpB = new THREE.Vector3();
+  const motion = { speed: 0, dist: 0, yaw: 0, bank: 0, px: 0, py: 0 };
   function frame() {
     const dt = Math.min(clock.getDelta(), 0.05);
     tAll += dt;
 
     if (mode === 'street' || mode === 'intro' || mode === 'idea') {
-      s += (sT - s) * (1 - Math.exp(-dt * (reduceMotion ? 12 : 3.2)));
+      const sPrev = s;
+      s += (sT - s) * (1 - Math.exp(-dt * (reduceMotion ? 12 : 2.6)));
       if (Math.abs(sT - s) < 0.0005) s = sT;
+      const speed = Math.abs(s - sPrev) / Math.max(dt, 1e-3); // stops per second
+      motion.speed += (Math.min(speed, 1.5) - motion.speed) * Math.min(1, dt * 6);
       streetPose(s);
+      // the opening: crane down from above the set to the street
+      if (dropK > 0) {
+        const k = dropK * dropK;
+        tmpA.set(-6, 46, 34);
+        pose.pos.lerp(tmpA, k);
+        pose.tgt.lerp(tmpB.set(14, 0, -6), k);
+        pose.fov = THREE.MathUtils.lerp(pose.fov, 42, k);
+      }
       camPos.copy(pose.pos);
       camTgt.copy(pose.tgt);
-      // the opening drop from above
-      if (dropK > 0) camPos.add(new THREE.Vector3(0, 52, -4).multiplyScalar(dropK * dropK));
-      // gentle breathing so the set never feels frozen
-      const r = THREE.MathUtils.clamp(s - (N - 2), 0, 1);
-      camPos.x += Math.sin(tAll * 0.3) * 0.25 * (1 - r);
-      camPos.y += Math.sin(tAll * 0.4) * 0.12 * (1 - r);
+      const walkK = (1 - ease(THREE.MathUtils.clamp(viewK, 0, 1))) * (1 - THREE.MathUtils.clamp(s - (N - 2), 0, 1) * 1.5);
+      const wk = Math.max(0, walkK);
+      // footsteps: bob, sway and a little roll while walking
+      motion.dist += motion.speed * dt * 6;
+      const step = motion.speed > 0.05 ? 1 : 0;
+      const amp = THREE.MathUtils.clamp(motion.speed * 1.6, 0, 1) * wk;
+      camPos.y += Math.abs(Math.sin(motion.dist * Math.PI)) * 0.09 * amp - 0.03 * amp;
+      camPos.z += Math.sin(motion.dist * Math.PI) * 0.05 * amp;
+      // breathing, handheld when still, slow drift from above
+      camPos.x += Math.sin(tAll * 0.31) * (0.04 * wk + 0.25 * (1 - wk));
+      camPos.y += Math.sin(tAll * 0.43) * (0.025 * wk + 0.12 * (1 - wk));
+      camTgt.y += Math.sin(tAll * 0.27 + 1) * 0.05 * wk;
+      // look a little toward the pointer
+      motion.px += (pointer.x - motion.px) * Math.min(1, dt * 3);
+      motion.py += (pointer.y - motion.py) * Math.min(1, dt * 3);
+      const dist = camPos.distanceTo(camTgt);
+      tmpB.subVectors(camTgt, camPos).normalize();
+      tmpA.set(-tmpB.z, 0, tmpB.x).normalize();
+      camTgt.addScaledVector(tmpA, motion.px * dist * 0.08);
+      camTgt.y += motion.py * dist * 0.05;
       camera.position.copy(camPos);
       camera.lookAt(camTgt);
+      // bank into head turns and give each footstep a slight roll
+      const yaw = Math.atan2(tmpB.x, tmpB.z);
+      let dy = yaw - motion.yaw;
+      dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+      motion.yaw = yaw;
+      motion.bank += (THREE.MathUtils.clamp(dy / Math.max(dt, 1e-3), -2, 2) * 0.035 - motion.bank) * Math.min(1, dt * 4);
+      camera.rotateZ(motion.bank * wk + Math.sin(motion.dist * Math.PI * 0.5) * 0.006 * amp * step);
+      // a touch of speed in the lens
+      const fov = pose.fov + motion.speed * 5 * wk;
+      if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
     } else {
       camera.position.copy(fly.pos);
       tmpTgt.copy(fly.tgt);
@@ -463,14 +592,15 @@ function start() {
 
     // reveal factor
     const r = THREE.MathUtils.clamp(s - (N - 2), 0, 1);
-    scene.fog.far = THREE.MathUtils.lerp(150, 1100, r * r);
-    scene.fog.near = THREE.MathUtils.lerp(45, 400, r * r);
+    const kf = THREE.MathUtils.clamp(viewK, 0, 1);
+    scene.fog.far = THREE.MathUtils.lerp(THREE.MathUtils.lerp(125, 150, kf), 1100, r * r);
+    scene.fog.near = THREE.MathUtils.lerp(THREE.MathUtils.lerp(28, 45, kf), 400, r * r);
     if (s > N - 1.12 && revealState === 0 && mode === 'street') playReveal();
     if (s < N - 1.6 && revealState !== 0) resetReveal();
 
     // keep the shadow box near the camera
     if (world.sun.castShadow) {
-      const cx = THREE.MathUtils.clamp(camTgt.x, -10, 82);
+      const cx = THREE.MathUtils.clamp((camPos.x + camTgt.x) / 2 + 4, -10, 82);
       world.sun.position.set(cx - 30, 22, 18);
       world.sun.target.position.set(cx, 0, -4);
       const c = world.sun.shadow.camera;
@@ -494,7 +624,8 @@ function start() {
 
     // tilt-shift: stronger in the reveal, to sell the miniature
     if (post) {
-      post.set(r > 0 ? THREE.MathUtils.lerp(0.5, 0.56, r) : 0.5, THREE.MathUtils.lerp(0.11, 0.07, r), THREE.MathUtils.lerp(2.6, 4.2, r));
+      const kv = ease(THREE.MathUtils.clamp(viewK, 0, 1));
+      post.set(THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.47, 0.5, kv), 0.56, r), THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.24, 0.11, kv), 0.07, r), THREE.MathUtils.lerp(THREE.MathUtils.lerp(1.1, 2.6, kv), 4.2, r));
       post.render(tAll);
     } else renderer.render(scene, camera);
 

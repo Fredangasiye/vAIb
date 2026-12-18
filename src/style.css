@@ -109,3 +109,7 @@ button { font: inherit; color: inherit; }
 #fallback li a { color: var(--warm); }
 
 @media (prefers-reduced-motion: reduce) { * { transition-duration: .01s !important; } }
+
+.hud-r { display: flex; gap: 10px; align-items: center; }
+.pill { height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--faint); background: var(--glass); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); color: inherit; font: inherit; font-size: 14px; font-weight: 500; letter-spacing: -0.01em; cursor: pointer; }
+.pill:active { transform: scale(0.97); }
