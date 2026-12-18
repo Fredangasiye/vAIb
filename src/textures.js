@@ -163,6 +163,12 @@ export function signTex(text, { w = 512, h = 128, bg = '#111114', fg = '#f5f5f7'
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     if (g.letterSpacing !== undefined) g.letterSpacing = `${track}px`;
+    // shrink to fit so long names never get cut off
+    let sz = size;
+    while (sz > 12 && g.measureText(text).width > w * 0.88) {
+      sz -= 2;
+      g.font = `${font} ${sz}px -apple-system, "Helvetica Neue", Arial, sans-serif`;
+    }
     g.fillText(text, w / 2, h / 2 + 2);
   });
 }

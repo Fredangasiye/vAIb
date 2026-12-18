@@ -245,14 +245,14 @@ export function fsuStudio(x) {
   sm.emissiveMap = sm.map;
   sm.emissive = new THREE.Color('#ffffff');
   sm.emissiveIntensity = 0.6;
-  plane(g, 4, 0.8, sm, 0, 3.15, 1.82);
+  plane(g, 4, 0.8, sm, 0, 3.3, 1.82);
   // striped awning
   const stripes = canvasTex(256, 64, (c, w, h) => {
     for (let i = 0; i < 16; i++) { c.fillStyle = i % 2 ? '#f2f0ea' : '#121214'; c.fillRect(i * 16, 0, 16, h); }
   });
   const aw = new THREE.Mesh(new THREE.PlaneGeometry(7.4, 1.2), new THREE.MeshStandardMaterial({ map: stripes, side: THREE.DoubleSide, roughness: 0.9 }));
-  aw.position.set(0, 3.55, 2.25);
-  aw.rotation.x = -Math.PI / 2 + 0.55;
+  aw.position.set(0, 2.78, 2.3);
+  aw.rotation.x = -Math.PI / 2 + 0.45;
   aw.castShadow = true;
   g.add(aw);
 

@@ -101,7 +101,7 @@ function start() {
     lobola: [[49, 5.4, 15.5], [49, 2.1, -5]],
     sharp: [[61, 9.4, 20], [61, 8.8, -5]],
     plotB: [[72, 5.2, 15.5], [72, 2.8, -5]],
-    reveal: [[30, 80, 120], [34, -2, -6]],
+    reveal: [[104, 48, 54], [36, -1, -6]],
   };
   const v3 = (a) => new THREE.Vector3(...a);
   const posCurve = new THREE.CatmullRomCurve3(STOPS.map((s) => v3(marks[s.id][0])), false, 'centripetal');
@@ -115,7 +115,8 @@ function start() {
     // portrait screens see less width, so step back
     const aspect = camera.aspect;
     if (aspect < 1) {
-      const m = 1 + (1 / aspect - 1) * 0.5;
+      const r = THREE.MathUtils.clamp(s - (N - 2), 0, 1);
+      const m = 1 + (1 / aspect - 1) * THREE.MathUtils.lerp(0.5, 0.25, r);
       out.pos.sub(out.tgt).multiplyScalar(m).add(out.tgt);
     }
     return out;
@@ -158,7 +159,11 @@ function start() {
       $('chip-line').textContent = a ? a.line : st.line;
       $('chip-go').textContent = a ? 'Enter' : st.idea ? 'Build here' : 'Start';
     }
-    $('finale').classList.toggle('on', st.id === 'reveal' && revealState === 2 && mode === 'street');
+    const fin = st.id === 'reveal' && revealState === 2 && mode === 'street';
+    if ($('finale').classList.contains('on') !== fin) {
+      $('finale').classList.toggle('on', fin);
+      $('finale').setAttribute('aria-hidden', fin ? 'false' : 'true');
+    }
   }
   $('chip-go').addEventListener('click', () => {
     const st = STOPS[Math.round(s)];
@@ -369,7 +374,7 @@ function start() {
 
   // ---------- the reveal: a hand places a new building ----------
   const H = world.hand;
-  const placeAt = B.plotB.group.position.clone().add(new THREE.Vector3(1.4, 0, -0.2));
+  const placeAt = B.plotA.group.position.clone().add(new THREE.Vector3(0.6, 0, -0.2));
   let revealTl = null;
   function playReveal() {
     revealState = 1;
@@ -385,7 +390,7 @@ function start() {
     const lift = { y: 0 };
     revealTl = gsap.timeline({ onUpdate: apply });
     revealTl.to(o, { y: 0, duration: reduceMotion ? 0.01 : 2.4, ease: 'power2.out', delay: 0.6 });
-    revealTl.add(() => { sfx.chime(); B.plotB.blueprint.visible = false; }, '-=0.1');
+    revealTl.add(() => { sfx.chime(); B.plotA.blueprint.visible = false; }, '-=0.1');
     revealTl.to(o, { open: 1, duration: 0.5, ease: 'power1.inOut' }, '+=0.25');
     revealTl.to(lift, {
       y: 70, duration: 1.8, ease: 'power2.in',
@@ -399,7 +404,7 @@ function start() {
     revealState = 0;
     H.hand.visible = false;
     H.newB.visible = false;
-    B.plotB.blueprint.visible = true;
+    B.plotA.blueprint.visible = true;
   }
 
   // ---------- resize ----------
@@ -544,7 +549,7 @@ function start() {
   if (jump !== null) {
     setTimeout(() => {
       begin(false);
-      setTimeout(() => { s = sT = +jump; dropK = 0; }, 600);
+      setTimeout(() => { s = sT = +jump; dropK = 0; noteMove(); }, 600);
     }, 400);
   }
 }

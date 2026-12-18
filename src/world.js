@@ -111,11 +111,12 @@ export function buildWorld(scene, tier) {
   const headMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 2.3, 1.5), toneMapped: false });
   const pool = glowTex();
   const poolMat = new THREE.MeshBasicMaterial({ map: pool, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.9 });
-  for (let x = SET.x0 + 4, i = 0; x < SET.x1 - 2; x += 9.5, i++) {
+  // placed between the buildings so no pole stands in front of a window
+  [-17.5, -6.5, 6.5, 19.5, 31.5, 43, 55, 66.5, 80, 90].forEach((x, i) => {
     const z = i % 2 ? 7.0 : -2.9;
     const facing = z > 0 ? -1 : 1;
     const lamp = new THREE.Group();
-    lamp.position.set(x + 4.5, 0, z);
+    lamp.position.set(x, 0, z);
     const p = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.1, 5.2, 8), poleMat);
     p.position.y = 2.6;
     p.castShadow = true;
@@ -132,7 +133,7 @@ export function buildWorld(scene, tier) {
     lamp.add(pl);
     scene.add(lamp);
     out.lamps.push(lamp);
-  }
+  });
 
   // ---------- jacaranda trees ----------
   const r = rng(42);
