@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+<meta name="theme-color" content="#000000" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<title>vaib · The Set</title>
+<meta name="description" content="vaib is Fred's set: a miniature Joburg street where every building is an AI app. Walk the street, step inside, try them." />
+<meta property="og:title" content="vaib · The Set" />
+<meta property="og:description" content="A miniature Joburg street where every building is an AI app." />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23000'/%3E%3Crect x='18' y='22' width='12' height='24' fill='%23ffd9a0'/%3E%3Crect x='34' y='14' width='12' height='32' fill='%23fff'/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+<div id="stage"></div>
+
+<!-- Opening: the slate -->
+<section id="intro" aria-label="Opening">
+  <div class="slate" aria-hidden="true">
+    <div class="slate-arm"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="slate-bar"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="slate-board">
+      <div class="slate-row"><span>PRODUCTION</span><b>vaib</b></div>
+      <div class="slate-row three"><div><span>SCENE</span><b>01</b></div><div><span>TAKE</span><b>01</b></div><div><span>ROLL</span><b>AI</b></div></div>
+      <div class="slate-row"><span>DIRECTOR</span><b>FRED</b></div>
+    </div>
+  </div>
+  <h1 class="intro-title">The Set</h1>
+  <p class="intro-sub">A small street in Joburg. Every building is an app.</p>
+  <div class="intro-actions">
+    <button id="enter" class="btn primary" disabled>Loading the set…</button>
+    <button id="enter-quiet" class="link" hidden>Enter without sound</button>
+  </div>
+</section>
+
+<!-- Heads-up display -->
+<header id="hud" hidden>
+  <a class="wordmark" href="#" id="home" aria-label="Back to the start">vaib</a>
+  <button id="mute" class="icon" aria-label="Sound off" aria-pressed="false">
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path class="spk" d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path class="wave" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round"/><path class="cross" d="M16.5 9.5l5 5m0-5l-5 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+  </button>
+</header>
+
+<nav id="dock" hidden>
+  <div id="chip">
+    <div class="chip-text">
+      <span id="chip-no">01</span>
+      <div><b id="chip-name">Career Compass</b><small id="chip-line">Careers for the age of AI</small></div>
+    </div>
+    <button id="chip-go" class="btn small">Enter</button>
+  </div>
+  <div id="track" role="tablist" aria-label="Street"></div>
+  <p id="hint">Swipe up to walk the street</p>
+</nav>
+
+<!-- Inside a building -->
+<section id="room" role="dialog" aria-modal="true" aria-labelledby="room-name" hidden>
+  <button class="close icon" id="room-close" aria-label="Back to the street">
+    <svg viewBox="0 0 24 24" width="22" height="22"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+  </button>
+  <div class="room-inner">
+    <p class="over" id="room-over">No. 01 · Education</p>
+    <h2 id="room-name">Career Compass</h2>
+    <p class="tag" id="room-tag">Careers for the age of AI.</p>
+    <p class="pitch" id="room-pitch"></p>
+    <ul class="feats" id="room-feats"></ul>
+    <div class="room-actions">
+      <a class="btn primary" id="room-try" target="_blank" rel="noopener">Try it</a>
+      <a class="btn" id="room-talk">Talk to Fred</a>
+    </div>
+    <p class="note" id="room-note"></p>
+  </div>
+</section>
+
+<!-- Your idea here -->
+<section id="idea" role="dialog" aria-modal="true" aria-labelledby="idea-title" hidden>
+  <button class="close icon" id="idea-close" aria-label="Back to the street">
+    <svg viewBox="0 0 24 24" width="22" height="22"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+  </button>
+  <form class="room-inner" id="idea-form">
+    <p class="over">Empty plot · Ready to build</p>
+    <h2 id="idea-title">Your idea here.</h2>
+    <p class="pitch">Tell Fred what you want built. An app for your business, a tool for your team, something nobody has made yet.</p>
+    <label>Your name<input name="name" autocomplete="name" required /></label>
+    <label>Your business<input name="biz" autocomplete="organization" /></label>
+    <label>What should we build?<textarea name="what" rows="4" required placeholder="A bot that answers my customers on WhatsApp…"></textarea></label>
+    <div class="room-actions"><button class="btn primary" type="submit">Send to Fred</button></div>
+    <p class="note">This opens your email app with your note to Fred@vaib.co.za.</p>
+  </form>
+</section>
+
+<!-- The reveal -->
+<section id="finale" hidden>
+  <p class="over">Cut. That's a wrap.</p>
+  <h2>Every building here started as an idea.</h2>
+  <p class="tag">What should we build next?</p>
+  <div class="room-actions">
+    <button class="btn primary" id="finale-idea">Tell Fred</button>
+    <button class="btn" id="finale-again">Walk again</button>
+  </div>
+</section>
+
+<div id="flash"></div>
+
+<!-- No-WebGL fallback -->
+<section id="fallback" hidden>
+  <h1>vaib</h1>
+  <p class="tag">Fred's AI apps. Your device can't draw the 3D street, so here is the list.</p>
+  <ul id="fallback-list"></ul>
+  <a class="btn primary" href="mailto:Fred@vaib.co.za?subject=vaib%3A%20an%20idea">Talk to Fred</a>
+</section>
+
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
