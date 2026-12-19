@@ -1,0 +1,440 @@
+import * as THREE from 'three';
+import { TextGeometry } from 'three/examples/jsm/geometries/TextGeometry.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { Grade } from './post.js';
+
+// The room before the climb: a dark, futuristic chamber with the word vAIb
+// burning in the middle and the ways in turning slowly around it.
+const clamp = THREE.MathUtils.clamp;
+const lerp = THREE.MathUtils.lerp;
+const damp = (a, b, r, dt) => lerp(a, b, 1 - Math.exp(-r * dt));
+const CYAN = new THREE.Color('#38e1ff');
+const ICE = new THREE.Color('#dff6ff');
+
+export const OPTIONS = [
+  { id: 'stairs', name: 'The Stairway', line: "Climb to Fred's five apps", icon: 'stairs' },
+  { id: 'about', name: 'About', line: 'What vaib is', icon: 'about' },
+  { id: 'build', name: 'Build with me', line: 'Tell Fred your idea', icon: 'spark' },
+  { id: 'contact', name: 'Contact', line: 'Talk to Fred', icon: 'mail' },
+];
+
+function cardTexture(o, i, n) {
+  const c = document.createElement('canvas');
+  c.width = 640; c.height = 400;
+  const g = c.getContext('2d');
+  const W = c.width, H = c.height, k = 26;
+  // glass body with cut corners
+  const body = () => {
+    g.beginPath();
+    g.moveTo(k, 6); g.lineTo(W - 6, 6); g.lineTo(W - 6, H - k); g.lineTo(W - k, H - 6); g.lineTo(6, H - 6); g.lineTo(6, k); g.closePath();
+  };
+  const grad = g.createLinearGradient(0, 0, 0, H);
+  grad.addColorStop(0, 'rgba(40,140,190,0.30)');
+  grad.addColorStop(1, 'rgba(10,40,70,0.18)');
+  body(); g.fillStyle = grad; g.fill();
+  g.lineWidth = 3; g.strokeStyle = 'rgba(120,230,255,0.75)'; body(); g.stroke();
+  // corner brackets
+  g.strokeStyle = 'rgba(210,250,255,1)'; g.lineWidth = 6;
+  const br = (x, y, dx, dy) => { g.beginPath(); g.moveTo(x + dx * 44, y); g.lineTo(x, y); g.lineTo(x, y + dy * 44); g.stroke(); };
+  br(W - 18, 18, -1, 1); br(18, H - 18, 1, -1);
+  // index and a row of ticks
+  g.fillStyle = 'rgba(140,235,255,0.95)';
+  g.font = '600 26px ui-monospace, Menlo, Consolas, monospace';
+  g.fillText(`${String(i + 1).padStart(2, '0')} / ${String(n).padStart(2, '0')}`, 44, 64);
+  for (let t = 0; t < 14; t++) g.fillRect(W - 60 - t * 14, 50, 6, t % 4 === 0 ? 18 : 10);
+  // the icon
+  g.save();
+  g.translate(78, 196);
+  g.strokeStyle = 'rgba(225,250,255,1)'; g.lineWidth = 7; g.lineCap = 'round'; g.lineJoin = 'round';
+  g.beginPath();
+  if (o.icon === 'stairs') { g.moveTo(-34, 34); g.lineTo(-14, 34); g.lineTo(-14, 14); g.lineTo(6, 14); g.lineTo(6, -6); g.lineTo(26, -6); g.lineTo(26, -26); g.lineTo(40, -26); }
+  else if (o.icon === 'about') { g.arc(0, 0, 36, 0, Math.PI * 2); g.moveTo(0, -2); g.lineTo(0, 18); g.moveTo(0, -16); g.lineTo(0, -14); }
+  else if (o.icon === 'spark') { for (let a = 0; a < 4; a++) { const r = a * Math.PI / 2; g.moveTo(Math.cos(r) * 8, Math.sin(r) * 8); g.lineTo(Math.cos(r) * 38, Math.sin(r) * 38); } g.moveTo(22, -22); g.lineTo(14, -14); g.moveTo(-22, 22); g.lineTo(-14, 14); }
+  else { g.rect(-36, -24, 72, 48); g.moveTo(-36, -24); g.lineTo(0, 6); g.lineTo(36, -24); }
+  g.stroke();
+  g.restore();
+  // title and line
+  g.fillStyle = '#ffffff';
+  g.font = '600 56px "Helvetica Neue", Inter, Arial, sans-serif';
+  g.fillText(o.name, 150, 214);
+  g.fillStyle = 'rgba(150,235,255,0.95)';
+  g.font = '400 28px "Helvetica Neue", Inter, Arial, sans-serif';
+  g.fillText(o.line, 152, 258);
+  g.font = '600 24px ui-monospace, Menlo, Consolas, monospace';
+  g.fillStyle = 'rgba(200,248,255,0.9)';
+  g.fillText('TAP TO ENTER  ›', W - 270, H - 44);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+function glowTex() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d');
+  const r = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  r.addColorStop(0, 'rgba(255,255,255,1)');
+  r.addColorStop(0.25, 'rgba(255,255,255,0.35)');
+  r.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = r; g.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(c);
+}
+
+export function makeHub(renderer, tier, font) {
+  const scene = new THREE.Scene();
+  const BG = new THREE.Color('#020509');
+  scene.background = BG;
+  scene.fog = new THREE.FogExp2(BG, 0.05);
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.environmentIntensity = 0.55;
+  pmrem.dispose();
+  const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 200);
+  const t0 = { v: 0 }; // time since the room came on, for the power-up
+  const glow = glowTex();
+
+  scene.add(new THREE.HemisphereLight('#3a6d8f', '#020306', 0.5));
+  const key = new THREE.PointLight('#7fe9ff', 30, 14, 1.6);
+  key.position.set(0, 1.0, 1.5);
+  scene.add(key);
+
+  // ---- the word: small v, capital AI, small b ----
+  const word = new THREE.Group();
+  const SIZE = 1.7;
+  const opts = { font, size: SIZE, depth: 0.36, curveSegments: tier.level === 'low' ? 5 : 10, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.03, bevelSegments: tier.level === 'low' ? 2 : 4 };
+  const scanU = { uScan: { value: -5 }, uPower: { value: 0 }, uBurst: { value: 0 } };
+  const faceMat = (col, inten) => {
+    const m = new THREE.MeshStandardMaterial({ color: '#0b1118', emissive: col, emissiveIntensity: inten, metalness: 0.3, roughness: 0.35 });
+    m.onBeforeCompile = (s) => {
+      Object.assign(s.uniforms, scanU);
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;')
+        .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp; uniform float uScan, uPower, uBurst;')
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+          float band = exp(-pow((vWp.y - uScan) * 5.0, 2.0));
+          float lines = 0.9 + 0.1 * sin(vWp.y * 120.0);
+          totalEmissiveRadiance *= uPower * lines * (0.85 + band * 1.6 + uBurst * 1.5);`);
+    };
+    return m;
+  };
+  const sideMat = new THREE.MeshStandardMaterial({ color: '#46505e', metalness: 1, roughness: 0.2, emissive: '#06283a', emissiveIntensity: 0.6 });
+  const res = font.data.resolution || 1000;
+  const adv = (ch) => ((font.data.glyphs[ch] && font.data.glyphs[ch].ha) || 600) * SIZE / res;
+  const parts = [['v', ICE, 1.4], ['AI', CYAN, 2.2], ['b', ICE, 1.4]];
+  let x = 0;
+  const letters = [];
+  for (const [txt, col, inten] of parts) {
+    const geo = new TextGeometry(txt, opts);
+    const fm = faceMat(col, inten);
+    const m = new THREE.Mesh(geo, [fm, sideMat]);
+    m.position.x = x;
+    m.userData.mat = fm;
+    word.add(m);
+    letters.push(m);
+    x += [...txt].reduce((s, ch) => s + adv(ch), 0);
+  }
+  const wordW = x;
+  letters.forEach((m) => { m.position.x -= wordW / 2; m.position.z = -opts.depth / 2; });
+  const WORD_Y = 2.55;
+  word.position.y = WORD_Y;
+  scene.add(word);
+  // a soft halo behind it, for screens without bloom
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: '#2bc8ff', transparent: true, opacity: tier.post ? 0.25 : 0.5, blending: THREE.AdditiveBlending, depthWrite: false }));
+  halo.scale.set(wordW * 2.2, 3.4, 1);
+  halo.position.set(0, WORD_Y + 0.6, -0.6);
+  scene.add(halo);
+
+  // ---- the dais it hovers over, rings and a beam of light ----
+  const dais = new THREE.Group();
+  dais.scale.setScalar(0.78);
+  const top = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.5, 0.22, 64), new THREE.MeshStandardMaterial({ color: '#0d141c', metalness: 0.9, roughness: 0.3 }));
+  top.position.y = 0.11;
+  dais.add(top);
+  const glowLine = new THREE.MeshBasicMaterial({ color: CYAN, toneMapped: false });
+  const edge = new THREE.Mesh(new THREE.TorusGeometry(2.32, 0.02, 8, 128), glowLine);
+  edge.rotation.x = Math.PI / 2; edge.position.y = 0.23;
+  dais.add(edge);
+  const inner = new THREE.Mesh(new THREE.TorusGeometry(1.4, 0.012, 8, 96), glowLine);
+  inner.rotation.x = Math.PI / 2; inner.position.y = 0.23;
+  dais.add(inner);
+  scene.add(dais);
+  const rings = [];
+  for (let i = 0; i < 3; i++) {
+    const r = new THREE.Mesh(new THREE.TorusGeometry(2.5 + i * 0.35, 0.01 + (i === 1 ? 0.008 : 0), 6, 160, i === 2 ? Math.PI * 1.4 : Math.PI * 2), new THREE.MeshBasicMaterial({ color: i === 1 ? ICE : CYAN, transparent: true, opacity: 0.8, toneMapped: false, depthWrite: false }));
+    r.position.y = WORD_Y + 0.55;
+    r.userData.s = [0.15, -0.22, 0.31][i];
+    r.rotation.x = Math.PI / 2 + [0.35, -0.25, 0.12][i];
+    scene.add(r);
+    rings.push(r);
+  }
+  const beamMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    uniforms: { uT: { value: 0 }, uPower: scanU.uPower },
+    vertexShader: `varying vec2 vUv; varying vec3 vN; varying vec3 vV; void main(){ vUv = uv; vec4 w = modelViewMatrix * vec4(position,1.0); vN = normalize(normalMatrix * normal); vV = normalize(-w.xyz); gl_Position = projectionMatrix * w; }`,
+    fragmentShader: `uniform float uT, uPower; varying vec2 vUv; varying vec3 vN; varying vec3 vV;
+      void main(){
+        float edge = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.0);
+        float h = pow(1.0 - vUv.y, 1.6);
+        float streak = 0.6 + 0.4 * sin(vUv.x * 60.0 + uT * 0.8) * sin(vUv.x * 23.0 - uT * 0.5);
+        gl_FragColor = vec4(vec3(0.25, 0.8, 1.0) * edge * h * streak * 0.5 * uPower, 1.0);
+      }`,
+  });
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.15, 6.5, 48, 1, true), beamMat);
+  beam.position.y = 3.45;
+  scene.add(beam);
+
+  // ---- the floor: a dark glass grid, with a pulse running out from the middle ----
+  const floorMat = new THREE.ShaderMaterial({
+    transparent: true,
+    uniforms: { uT: { value: 0 }, uPulse: { value: 0 }, uBurstT: { value: 99 }, uPower: scanU.uPower },
+    vertexShader: `varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position,1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: `uniform float uT, uBurstT, uPower; varying vec3 vW;
+      float grid(vec2 p){ vec2 g = abs(fract(p - 0.5) - 0.5) / fwidth(p); return 1.0 - min(min(g.x, g.y), 1.0); }
+      void main(){
+        float r = length(vW.xz);
+        float g = grid(vW.xz) * 0.45 + grid(vW.xz * 0.25) * 0.7;
+        float fade = exp(-r * 0.13);
+        float d = r - mod(uT * 2.6, 34.0);
+        float pulse = exp(-d * d * 3.0) * (1.0 - smoothstep(4.0, 30.0, r));
+        float b = r - uBurstT * 9.0;
+        float burst = exp(-b * b * 1.5) * exp(-uBurstT * 1.2);
+        float circ = exp(-pow((r - 2.45) * 30.0, 2.0)) + exp(-pow((r - 2.8) * 40.0, 2.0)) * 0.6;
+        float spin = step(0.5, fract(atan(vW.z, vW.x) * 6.0 / 3.14159 + uT * 0.05));
+        vec3 col = vec3(0.012, 0.022, 0.035);
+        vec3 line = vec3(0.2, 0.82, 1.0);
+        col += line * (g * fade * (0.32 + pulse * 1.2) + pulse * 0.25 * fade + circ * (0.5 + 0.5 * spin) * 0.9 + burst * 1.4) * uPower;
+        gl_FragColor = vec4(col, 0.9);
+        #include <fog_fragment>
+      }`,
+    fog: true,
+  });
+  floorMat.uniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, floorMat.uniforms]);
+  floorMat.uniforms.uPower = scanU.uPower;
+  floorMat.fragmentShader = '#include <common>\n#include <fog_pars_fragment>\n' + floorMat.fragmentShader;
+  floorMat.vertexShader = '#include <fog_pars_vertex>\n' + floorMat.vertexShader.replace('gl_Position = projectionMatrix * viewMatrix * w;', 'vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n');
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(90, 90), floorMat);
+  floor.rotation.x = -Math.PI / 2;
+  floor.renderOrder = 1;
+  scene.add(floor);
+
+  // the floor mirrors the word, the dais and the rings
+  const mirror = new THREE.Group();
+  mirror.scale.y = -1;
+  for (const o of [word, dais, ...rings]) {
+    const c = o.clone();
+    mirror.add(c);
+  }
+  mirror.traverse((o) => { o.renderOrder = -1; });
+  scene.add(mirror);
+
+  // ---- the chamber: a ring of light columns far off, a halo of light overhead ----
+  const colMat = new THREE.MeshBasicMaterial({ color: '#1a8fc0', transparent: true, opacity: 0.5, toneMapped: false, depthWrite: false });
+  const N_COL = 40;
+  const colGeo = new THREE.PlaneGeometry(0.14, 1);
+  const cols = new THREE.InstancedMesh(colGeo, colMat, N_COL);
+  const tmp = new THREE.Object3D();
+  for (let i = 0; i < N_COL; i++) {
+    const a = (i / N_COL) * Math.PI * 2;
+    const h = 3 + ((i * 37) % 7) * 0.8;
+    tmp.position.set(Math.sin(a) * 22, h / 2, Math.cos(a) * 22);
+    tmp.scale.set(1, h, 1);
+    tmp.lookAt(0, h / 2, 0);
+    tmp.updateMatrix();
+    cols.setMatrixAt(i, tmp.matrix);
+  }
+  scene.add(cols);
+  const crown = new THREE.Mesh(new THREE.TorusGeometry(22, 0.04, 6, 200), new THREE.MeshBasicMaterial({ color: '#2aa8d8', toneMapped: false }));
+  crown.rotation.x = Math.PI / 2; crown.position.y = 8.5;
+  scene.add(crown);
+
+  // ---- motes of light drifting up ----
+  const NP = tier.level === 'low' ? 150 : 400;
+  const pPos = new Float32Array(NP * 3), pSeed = new Float32Array(NP);
+  for (let i = 0; i < NP; i++) {
+    const a = Math.random() * Math.PI * 2, r = 1 + Math.pow(Math.random(), 0.7) * 11;
+    pPos[i * 3] = Math.sin(a) * r; pPos[i * 3 + 1] = Math.random() * 8; pPos[i * 3 + 2] = Math.cos(a) * r;
+    pSeed[i] = Math.random();
+  }
+  const pGeo = new THREE.BufferGeometry();
+  pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+  pGeo.setAttribute('seed', new THREE.BufferAttribute(pSeed, 1));
+  const pMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: { uT: { value: 0 }, uPx: { value: renderer.getPixelRatio() }, uPower: scanU.uPower },
+    vertexShader: `attribute float seed; uniform float uT, uPx; varying float vA;
+      void main(){ vec3 p = position; p.y = mod(p.y + uT * (0.15 + seed * 0.3), 8.0); p.x += sin(uT * 0.3 + seed * 20.0) * 0.3;
+        vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv;
+        gl_PointSize = (2.0 + seed * 3.0) * uPx * (6.0 / -mv.z); vA = smoothstep(0.0, 1.0, p.y) * smoothstep(8.0, 6.0, p.y) * (0.4 + 0.6 * fract(seed * 7.3)); }`,
+    fragmentShader: `uniform float uPower; varying float vA; void main(){ float d = length(gl_PointCoord - 0.5); gl_FragColor = vec4(vec3(0.5, 0.9, 1.0) * smoothstep(0.5, 0.0, d) * vA * uPower, 1.0); }`,
+  });
+  scene.add(new THREE.Points(pGeo, pMat));
+
+  // ---- the ways in: glass cards turning around the word ----
+  const R = 5.6, CARD_Y = 0.95;
+  const cards = OPTIONS.map((o, i) => {
+    const mat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      uniforms: { uTex: { value: cardTexture(o, i, OPTIONS.length) }, uT: { value: 0 }, uFocus: { value: 0 }, uShow: { value: 0 }, uSeed: { value: i * 3.7 } },
+      vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+      fragmentShader: `uniform sampler2D uTex; uniform float uT, uFocus, uShow, uSeed; varying vec2 vUv;
+        float hash(float n){ return fract(sin(n) * 43758.5453); }
+        void main(){
+          vec2 uv = vUv;
+          // a holographic shiver now and then
+          float glitch = step(0.985, hash(floor(uT * 12.0) + uSeed)) * (1.0 - uFocus * 0.6);
+          uv.x += glitch * (hash(floor(uv.y * 30.0) + uT) - 0.5) * 0.04;
+          vec4 c = texture2D(uTex, uv);
+          float scan = 0.82 + 0.18 * sin(vUv.y * 300.0 - uT * 6.0);
+          float sweep = exp(-pow((vUv.y - fract(uT * 0.35 + uSeed)) * 10.0, 2.0)) * 0.6;
+          float a = c.a * (0.38 + 0.62 * uFocus);
+          vec3 col = c.rgb * scan * (1.0 + sweep * uFocus) * a;
+          // unfold from the middle line when it appears
+          float open = step(abs(vUv.y - 0.5), uShow * 0.5);
+          gl_FragColor = vec4(col * open * smoothstep(0.0, 0.3, uShow), 1.0);
+        }`,
+    });
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 1.31), mat);
+    m.userData = { i, o, mat };
+    m.renderOrder = 2;
+    scene.add(m);
+    return m;
+  });
+  const STEP = (Math.PI * 2) / OPTIONS.length;
+  const ring = { a: 0, target: 0, vel: 0 };
+  let focus = 0;
+  const focusIndex = () => ((Math.round(-ring.target / STEP) % OPTIONS.length) + OPTIONS.length) % OPTIONS.length;
+
+  // ---- post: bloom makes the word burn ----
+  let comp = null, bloom = null, grade = null;
+  if (tier.post) {
+    const size = renderer.getDrawingBufferSize(new THREE.Vector2());
+    const rt = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: tier.msaa || 0 });
+    comp = new EffectComposer(renderer, rt);
+    comp.addPass(new RenderPass(scene, camera));
+    bloom = new UnrealBloomPass(new THREE.Vector2(size.x / 2, size.y / 2), tier.level === 'high' ? 0.8 : 0.7, 0.5, 0.75);
+    comp.addPass(bloom);
+    comp.addPass(new OutputPass());
+    grade = new ShaderPass(Grade);
+    grade.uniforms.uVig.value = 0.45;
+    comp.addPass(grade);
+  }
+
+  // ---- camera framing: keep the word in view on a narrow phone ----
+  const camBase = new THREE.Vector3();
+  const aim = new THREE.Vector3(0, 1.8, 0);
+  const pointer = { x: 0, y: 0, tx: 0, ty: 0 };
+  let zoom = 0; // the dive towards a card when it's opened
+  function frame() {
+    camera.aspect = innerWidth / innerHeight;
+    camera.fov = camera.aspect < 0.8 ? 58 : 48;
+    camera.updateProjectionMatrix();
+    const hf = Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect);
+    const need = Math.max(wordW * 0.62, camera.aspect < 0.8 ? 1.8 : 0) / Math.tan(hf);
+    const dist = clamp(Math.max(11, need), 11, 17);
+    camBase.set(0, 2.75, dist);
+  }
+  frame();
+
+  const raycaster = new THREE.Raycaster();
+  const v2 = new THREE.Vector2();
+  function pick(clientX, clientY) {
+    v2.set((clientX / innerWidth) * 2 - 1, -(clientY / innerHeight) * 2 + 1);
+    raycaster.setFromCamera(v2, camera);
+    const hits = raycaster.intersectObjects([...cards, ...letters], false);
+    if (!hits.length) return null;
+    const h = hits[0].object;
+    if (h.userData.o) return { card: h.userData.i };
+    return { word: true };
+  }
+
+  const state = { burst: 99 };
+  return {
+    scene, camera, cards, OPTIONS,
+    get focus() { return focus; },
+    rotateBy(dx) { ring.target += dx; ring.a += dx; },
+    step(dir) { ring.target = Math.round(ring.target / STEP) * STEP - dir * STEP; },
+    goTo(i) {
+      // the shortest turn that brings card i to the front
+      const cur = Math.round(-ring.target / STEP);
+      let d = ((i - cur) % OPTIONS.length + OPTIONS.length) % OPTIONS.length;
+      if (d > OPTIONS.length / 2) d -= OPTIONS.length;
+      ring.target -= d * STEP;
+    },
+    settle() { ring.target = Math.round(ring.target / STEP) * STEP; },
+    pick,
+    burst() { state.burst = 0; },
+    setZoom(z) { zoom = z; },
+    powerUp() { t0.v = 0; },
+    resize() {
+      frame();
+      if (comp) comp.setSize(innerWidth, innerHeight);
+      pMat.uniforms.uPx.value = renderer.getPixelRatio();
+    },
+    update(dt, t) {
+      t0.v += dt;
+      const p = t0.v;
+      // power up: flicker on, then steady
+      const on = clamp((p - 0.3) / 1.4, 0, 1);
+      const flick = on < 1 ? (Math.sin(p * 47) > 0.2 - on ? 1 : 0.15) * on : 1;
+      scanU.uPower.value = flick;
+      letters.forEach((m, i) => { m.visible = p > 0.35 + i * 0.22 || Math.sin(p * 61 + i) > 0.7; });
+      scanU.uScan.value = WORD_Y - 0.6 + ((t * 0.45) % 3.2);
+      state.burst += dt;
+      scanU.uBurst.value = Math.exp(-state.burst * 3.0);
+      floorMat.uniforms.uBurstT.value = state.burst;
+      floorMat.uniforms.uT.value = t;
+      beamMat.uniforms.uT.value = t;
+      pMat.uniforms.uT.value = t;
+      key.intensity = 30 * flick * (1 + scanU.uBurst.value);
+      word.position.y = WORD_Y + Math.sin(t * 0.8) * 0.07;
+      word.rotation.y = Math.sin(t * 0.23) * 0.32;
+      halo.material.opacity = (tier.post ? 0.12 : 0.4) * flick * (0.9 + 0.1 * Math.sin(t * 2.1));
+      rings.forEach((r, i) => { r.rotation.z += r.userData.s * dt; r.position.y = word.position.y + 0.55; r.material.opacity = 0.45 * flick; });
+      // mirror follows
+      mirror.children[0].position.copy(word.position); mirror.children[0].rotation.copy(word.rotation);
+      rings.forEach((r, i) => { const c = mirror.children[2 + i]; c.position.copy(r.position); c.rotation.copy(r.rotation); });
+      mirror.children[0].children.forEach((c, i) => { c.visible = letters[i].visible; });
+      // the ring of cards
+      ring.a = damp(ring.a, ring.target, 6, dt);
+      focus = focusIndex();
+      cards.forEach((m, i) => {
+        const th = i * STEP + ring.a;
+        const x = Math.sin(th) * R, z = Math.cos(th) * R;
+        m.position.set(x, CARD_Y + Math.sin(t * 0.9 + i * 1.7) * 0.06, z);
+        m.rotation.set(0, Math.atan2(camera.position.x - x, camera.position.z - z), 0);
+        const front = Math.max(0, Math.cos(th));
+        const u = m.userData.mat.uniforms;
+        u.uT.value = t;
+        u.uFocus.value = damp(u.uFocus.value, i === focus ? 1 : front * 0.35, 8, dt);
+        u.uShow.value = clamp((p - 1.4 - i * 0.18) / 0.6, 0, 1);
+        const s = 1 + u.uFocus.value * 0.12;
+        m.scale.set(s, s, s);
+      });
+      // camera: a slow breath, a little parallax, and the dive when a card opens
+      pointer.x = damp(pointer.x, pointer.tx, 3, dt);
+      pointer.y = damp(pointer.y, pointer.ty, 3, dt);
+      const zk = zoom * zoom;
+      camera.position.set(
+        camBase.x + Math.sin(t * 0.13) * 0.35 + pointer.x * 0.7,
+        camBase.y + Math.sin(t * 0.17) * 0.12 - pointer.y * 0.35 - zk * 0.6,
+        camBase.z * (1 - zk * 0.62),
+      );
+      aim.set(0, (camera.aspect < 0.8 ? 1.3 : 1.4) - zk * 0.4, 0);
+      camera.lookAt(aim);
+    },
+    pointer(x, y) { pointer.tx = x; pointer.ty = y; },
+    render(t) {
+      const ex = renderer.toneMappingExposure;
+      renderer.toneMappingExposure = 1.0;
+      if (comp) { grade.uniforms.uTime.value = t; comp.render(); }
+      else renderer.render(scene, camera);
+      renderer.toneMappingExposure = ex;
+    },
+  };
+}

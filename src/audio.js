@@ -326,3 +326,58 @@ export function thunder(delay = 0.6, vol = 0.5) {
   src.start(now);
   src.stop(now + 3.8);
 }
+
+// The room before the climb: a low electric hum with a slow shimmer on top.
+// While it plays, the wind, the choir and the song are held silent.
+const H = {};
+export function hubSound(on) {
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  if (!H.bus) {
+    H.bus = ctx.createGain();
+    H.bus.gain.value = 0;
+    H.bus.connect(master);
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 380;
+    lp.Q.value = 3;
+    lp.connect(H.bus);
+    [[55, 'sine', 0.5], [110.4, 'sine', 0.22], [55.2, 'sawtooth', 0.12], [164.8, 'triangle', 0.05]].forEach(([f, type, g]) => {
+      const o = ctx.createOscillator();
+      o.type = type; o.frequency.value = f;
+      const og = ctx.createGain(); og.gain.value = g;
+      o.connect(og).connect(lp);
+      o.start();
+    });
+    const lfo = ctx.createOscillator(); lfo.frequency.value = 0.07;
+    const lg = ctx.createGain(); lg.gain.value = 160;
+    lfo.connect(lg).connect(lp.frequency); lfo.start();
+    // airy shimmer
+    const n = ctx.createBufferSource(); n.buffer = noiseBuffer(6, 'white'); n.loop = true;
+    const hp = ctx.createBiquadFilter(); hp.type = 'bandpass'; hp.frequency.value = 5200; hp.Q.value = 6;
+    const ng = ctx.createGain(); ng.gain.value = 0.03;
+    n.connect(hp).connect(ng).connect(H.bus); ng.connect(rev); n.start();
+  }
+  H.bus.gain.setTargetAtTime(on ? 0.32 : 0, now, on ? 1.0 : 0.35);
+  if (on) {
+    windBus.gain.setTargetAtTime(0, now, 0.4);
+    padBus.gain.setTargetAtTime(0, now, 0.4);
+    musicBus.gain.setTargetAtTime(0, now, 0.4);
+  }
+}
+// a short glassy blip, for turning and choosing in the room
+export function blip(freq = 880, vol = 0.12, len = 0.18) {
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  const o = ctx.createOscillator();
+  o.type = 'sine';
+  o.frequency.setValueAtTime(freq, now);
+  o.frequency.exponentialRampToValueAtTime(freq * 1.5, now + len * 0.4);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, now);
+  g.gain.linearRampToValueAtTime(vol, now + 0.008);
+  g.gain.exponentialRampToValueAtTime(0.0001, now + len);
+  o.connect(g).connect(fx);
+  g.connect(rev);
+  o.start(now); o.stop(now + len + 0.05);
+}

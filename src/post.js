@@ -44,7 +44,7 @@ const Rays = {
 };
 
 // The finish: a touch of warmth, a vignette, fine film grain.
-const Grade = {
+export const Grade = {
   uniforms: {
     tDiffuse: { value: null },
     uTime: { value: 0 },

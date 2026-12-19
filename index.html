@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#000000" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-<title>vaib · The Stairway</title>
+<title>vaib · Fred's AI apps</title>
 <meta name="description" content="vaib: climb a stone stairway into the clouds and find Fred's AI apps along the way." />
 <meta property="og:title" content="vaib · The Stairway" />
 <meta property="og:description" content="Climb into the clouds. Every landing holds an AI app Fred built." />
@@ -20,11 +20,11 @@
 <section id="intro" aria-label="Opening">
   <div class="intro-mist" aria-hidden="true"></div>
   <p class="intro-over">vaib</p>
-  <h1 class="intro-title">The Stairway</h1>
-  <p class="intro-sub">Climb into the clouds. Every landing holds something Fred built.</p>
+  <h1 class="intro-title">Step inside</h1>
+  <p class="intro-sub">Fred builds AI apps. Come in and look around.</p>
   <div class="intro-actions">
-    <button id="enter" class="btn primary" disabled>Preparing the climb…</button>
-    <button id="enter-quiet" class="link" hidden>Climb without sound</button>
+    <button id="enter" class="btn primary" disabled>Loading…</button>
+    <button id="enter-quiet" class="link" hidden>Enter without sound</button>
   </div>
   <p class="intro-foot">Best with sound on</p>
   <p id="inapp" class="intro-inapp" hidden>Swiping works best in Safari or Chrome. Tap ··· and choose Open in browser.</p>
@@ -34,6 +34,9 @@
 <header id="hud" hidden>
   <a class="wordmark" href="#" id="home" aria-label="Back to the start">vaib</a>
   <div class="hud-r">
+  <button id="menu" class="icon" type="button" aria-label="Back to the room">
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5" fill="currentColor"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5" fill="currentColor"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5" fill="currentColor"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5" fill="currentColor"/></svg>
+  </button>
   <button id="center" class="icon" type="button" aria-label="Face the stairs again" hidden>
     <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.6" fill="none"/><path d="M12 5.5l3 6.5h-6z" fill="currentColor"/></svg>
   </button>
@@ -58,6 +61,34 @@
   <div id="track" role="tablist" aria-label="Landings"></div>
   <p id="hint">Scroll to climb · drag to look around</p>
 </nav>
+
+<!-- The room: the ways in -->
+<nav id="hubbar" hidden aria-label="Ways in">
+  <button id="hub-prev" class="hx" type="button" aria-label="Previous">
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>
+  </button>
+  <div class="hub-sel" aria-live="polite">
+    <small id="hub-no">01 / 04</small>
+    <b id="hub-name">The Stairway</b>
+    <span id="hub-line">Climb to Fred's five apps</span>
+  </div>
+  <button id="hub-next" class="hx" type="button" aria-label="Next">
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M9 5l7 7-7 7" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>
+  </button>
+  <button id="hub-go" class="hgo" type="button">Enter</button>
+  <p class="hub-hint">Swipe to turn · tap a panel</p>
+</nav>
+
+<section id="holo" role="dialog" aria-modal="true" aria-labelledby="holo-title" hidden>
+  <div class="holo-inner">
+    <button class="close icon" id="holo-close" aria-label="Back to the room">
+      <svg viewBox="0 0 24 24" width="22" height="22"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+    </button>
+    <p class="hover" id="holo-over"></p>
+    <h2 id="holo-title"></h2>
+    <div id="holo-body"></div>
+  </div>
+</section>
 
 <!-- Inside a building -->
 <section id="room" role="dialog" aria-modal="true" aria-labelledby="room-name" hidden>

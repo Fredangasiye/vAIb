@@ -7,6 +7,8 @@ import { makeSky, makeClouds, makeMotes, makeBirds } from './sky.js';
 import { compass, meter, fsu, cow, plane } from './artifacts.js';
 import { makePost } from './post.js';
 import { makeStorm } from './storm.js';
+import { makeHub, OPTIONS } from './hub.js';
+import { FontLoader } from 'three/examples/jsm/loaders/FontLoader.js';
 import * as sfx from './audio.js';
 
 const $ = (id) => document.getElementById(id);
@@ -84,17 +86,18 @@ async function start() {
     res(t);
   }, undefined, rej));
   const loadEXR = (url) => new Promise((res, rej) => new EXRLoader().load(url, res, undefined, rej));
-  const progress = (k) => { $('enter').textContent = k < 1 ? `Preparing the climb… ${Math.round(k * 100)}%` : 'Begin the climb'; };
+  const progress = (k) => { $('enter').textContent = k < 1 ? `Loading… ${Math.round(k * 100)}%` : 'Enter'; };
   let done = 0;
-  const track = (p) => p.then((v) => { done++; progress(done / 6); return v; });
+  const track = (p) => p.then((v) => { done++; progress(done / 7); return v; });
   progress(0);
-  const [color, rough, normal, normal2, cloudTex, skyHdr] = await Promise.all([
+  const [color, rough, normal, normal2, cloudTex, skyHdr, font] = await Promise.all([
     track(loadTex('/assets/stone_c.jpg', true)),
     track(loadTex('/assets/stone_r.jpg', false)),
     track(loadTex('/assets/stone_n.webp', false)),
     track(loadTex('/assets/stone_n2.webp', false)),
     track(loadTex('/assets/cloud.webp', true)),
     track(loadEXR('/assets/sky.exr')),
+    track(new FontLoader().loadAsync('/assets/inter_semibold.json')),
   ]);
   cloudTex.wrapS = cloudTex.wrapT = THREE.ClampToEdgeWrapping;
   skyHdr.mapping = THREE.EquirectangularReflectionMapping;
@@ -220,6 +223,7 @@ async function start() {
 
   // ---------- post ----------
   let post = tier.post ? makePost(renderer, scene, camera, tier) : null;
+  const hub = makeHub(renderer, tier, font);
 
   // ---------- atmosphere by height: dawn mist, inside the cloud, into the light ----------
   const K = [
@@ -322,11 +326,12 @@ async function start() {
   // in-app browser sheet) never takes the swipe. One finger climbs or looks;
   // a pinch is also read as climbing: pinch in to climb, spread to go back.
   let pinch = null;
-  const inPanel = (el) => el && el.closest && el.closest('#room, #finale, #intro, button, a, input, textarea');
+  const inPanel = (el) => el && el.closest && el.closest('#room, #finale, #intro, #holo, #hubbar, button, a, input, textarea');
   const tfake = (t) => ({ clientX: t.clientX, clientY: t.clientY, pointerType: 'touch', pointerId: t.identifier });
   document.addEventListener('touchstart', (e) => {
     if (inPanel(e.target)) return;
     e.preventDefault();
+    if (mode === 'hub') return; // the room reads pointer events itself
     if (e.touches.length === 2) {
       // a second finger turns the gesture into a pinch
       dragging = false;
@@ -339,6 +344,7 @@ async function start() {
   document.addEventListener('touchmove', (e) => {
     if (inPanel(e.target) && !dragging && !pinch) return;
     e.preventDefault();
+    if (mode === 'hub') return;
     if (pinch && e.touches.length >= 2) {
       const [p, q] = e.touches;
       const d = Math.hypot(p.clientX - q.clientX, p.clientY - q.clientY);
@@ -362,7 +368,7 @@ async function start() {
   ['gesturestart', 'gesturechange', 'gestureend'].forEach((n) => document.addEventListener(n, (e) => e.preventDefault(), { passive: false }));
 
   stage.addEventListener('pointerdown', (e) => {
-    if (e.pointerType !== 'mouse') return; // touches are handled above
+    if (e.pointerType !== 'mouse' || mode === 'hub') return; // touches are handled above
     startDrag(e);
   });
   function startDrag(e) {
@@ -588,7 +594,11 @@ async function start() {
 
   // ---------- begin ----------
   let introK = 0; // the first slow move up to the bottom step
-  function begin(withSound) {
+  let hubOn = false, firstClimb = true, holoOpen = false;
+  const hubbar = $('hubbar'), hud = $('hud');
+  const trans = { k: -1, kind: '', dur: 1 }; // dives between the room and the stairs
+  // the first tap: wake the sound and the footage, then the room
+  function enterRoom(withSound) {
     if (mode !== 'intro') return;
     if (withSound) { sfx.initAudio(); sfx.resume(); sfx.start(); sfx.music(MUSIC.url); }
     else { sfx.setMuted(true); muteBtn.setAttribute('aria-pressed', 'true'); }
@@ -596,18 +606,196 @@ async function start() {
     angelsFilm.play();
     $('intro').classList.add('gone');
     setTimeout(() => { $('intro').hidden = true; }, 1300);
-    $('hud').hidden = false;
+    showHub(true);
+  }
+  function showHub(first) {
+    mode = 'hub';
+    hubOn = true;
+    hub.setZoom(0);
+    hub.powerUp();
+    hud.hidden = false;
+    hud.classList.add('inhub');
+    dock.hidden = true;
+    hubbar.hidden = false;
+    hubbar.classList.remove('off');
+    requestAnimationFrame(() => hubbar.classList.add('on'));
+    setHubBar(true);
+    sfx.hubSound(true);
+    sfx.whoosh(first ? 2.2 : 1.4, 0.28, true);
+  }
+  // into the stairway
+  function begin() {
+    hubOn = false;
+    hubbar.hidden = true;
+    hubbar.classList.remove('on');
+    hud.classList.remove('inhub');
+    sfx.hubSound(false);
     dock.hidden = false;
     mode = 'walk';
-    introK = 0.0001;
+    if (firstClimb) introK = 0.0001;
+    firstClimb = false;
+    lastInput = tNow;
     if (coarse) setLock(true);
+  }
+  // ---- the room's controls ----
+  let hubShown = -1;
+  function setHubBar(force) {
+    const i = hub.focus;
+    if (i === hubShown && !force) return;
+    if (hubShown >= 0 && !force) sfx.blip(660 + i * 110, 0.06, 0.14);
+    hubShown = i;
+    const o = OPTIONS[i];
+    $('hub-no').textContent = `${String(i + 1).padStart(2, '0')} / ${String(OPTIONS.length).padStart(2, '0')}`;
+    $('hub-name').textContent = o.name;
+    $('hub-line').textContent = o.line;
+    $('hub-go').textContent = o.id === 'stairs' ? 'Begin the climb' : 'Open';
+  }
+  function openOption(i) {
+    if (!hubOn || trans.k >= 0 || holoOpen) return;
+    const o = OPTIONS[i];
+    sfx.blip(990, 0.12, 0.3);
+    if (o.id === 'stairs') {
+      // dive through the panel into a white light, wake at the foot of the stairs
+      trans.k = 0; trans.kind = 'in'; trans.dur = 1.5;
+      hubbar.classList.add('off');
+      sfx.whoosh(1.6, 0.42, true);
+      return;
+    }
+    openHolo(o.id);
+  }
+  const appList = () => ORDER.map((k) => APPS[k]).map((a) => `<li><small>${a.no}</small><div><b>${a.name}</b><br><span>${a.line}</span></div></li>`).join('');
+  function openHolo(id) {
+    holoOpen = true;
+    const body = $('holo-body');
+    if (id === 'about') {
+      $('holo-over').textContent = 'About';
+      $('holo-title').textContent = 'vaib';
+      body.innerHTML = `<p class="t">vaib is where Fred builds AI apps that do real work. Five of them are on the stairway, each one waiting on its own landing.</p>
+        <ul class="apps">${appList()}</ul>
+        <div class="row"><button class="hgo" type="button" data-go="stairs">Climb to them</button><button class="hgo ghost" type="button" data-go="build">Ask for one</button></div>`;
+    } else if (id === 'contact') {
+      $('holo-over').textContent = 'Contact';
+      $('holo-title').textContent = 'Talk to Fred';
+      body.innerHTML = `<a class="mail" href="${mailto('vaib: hello')}">Fred@vaib.co.za</a>
+        <form id="holo-form"><label class="sr" for="hf-name">Your name</label><input id="hf-name" autocomplete="name" placeholder="Your name" />
+        <label class="sr" for="hf-msg">Message</label><textarea id="hf-msg" rows="4" required placeholder="What's on your mind?"></textarea>
+        <div class="row"><button class="hgo" type="submit">Send to Fred</button></div></form>
+        <p class="note">This opens your email app with your note to Fred@vaib.co.za.</p>`;
+    } else {
+      $('holo-over').textContent = 'Build with me';
+      $('holo-title').textContent = 'What should I build for you?';
+      body.innerHTML = `<form id="holo-form"><label class="sr" for="hf-msg">Your idea</label><textarea id="hf-msg" rows="4" required placeholder="A bot that answers my customers on WhatsApp…"></textarea>
+        <label class="sr" for="hf-name">Your name</label><input id="hf-name" autocomplete="name" placeholder="Your name" />
+        <div class="row"><button class="hgo" type="submit">Send to Fred</button></div></form>
+        <p class="note">This opens your email app with your note to Fred@vaib.co.za.</p>`;
+    }
+    const form = $('holo-form');
+    if (form) form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = $('hf-name').value.trim(), msg = $('hf-msg').value.trim();
+      const subj = id === 'build' ? 'vaib: build this for me' : 'vaib: hello';
+      location.href = mailto(subj, `Hi Fred,\n\n${msg}\n\n${name}`);
+    });
+    body.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => {
+      closeHolo();
+      const i = OPTIONS.findIndex((o) => o.id === b.dataset.go);
+      hub.goTo(i);
+      if (b.dataset.go === 'stairs') setTimeout(() => openOption(i), 350);
+      else setTimeout(() => openHolo(b.dataset.go), 250);
+    }));
+    hubbar.classList.add('off');
+    $('holo').hidden = false;
+    requestAnimationFrame(() => $('holo').classList.add('on'));
+  }
+  function closeHolo() {
+    holoOpen = false;
+    $('holo').classList.remove('on');
+    hubbar.classList.remove('off');
+    setTimeout(() => { if (!holoOpen) $('holo').hidden = true; }, 450);
+  }
+  $('holo-close').addEventListener('click', closeHolo);
+  $('holo').addEventListener('click', (e) => { if (e.target.id === 'holo') closeHolo(); });
+  $('hub-prev').addEventListener('click', () => hub.step(-1));
+  $('hub-next').addEventListener('click', () => hub.step(1));
+  $('hub-go').addEventListener('click', () => openOption(hub.focus));
+  // back to the room from the stairs
+  $('menu').addEventListener('click', () => {
+    if (mode === 'room') closeRoom();
+    leaveTop();
+    if (trans.k >= 0 || jump.k >= 0) return;
+    glide = 0;
+    trans.k = 0; trans.kind = 'out'; trans.dur = 1.0;
+    mode = 'jump';
+    sfx.whoosh(1.2, 0.35, false);
+  });
+  // swipe the ring round, tap a panel
+  const hp = { down: false, x: 0, y: 0, lx: 0, moved: 0, id: null };
+  stage.addEventListener('pointerdown', (e) => {
+    if (!hubOn || trans.k >= 0 || holoOpen) return;
+    hp.down = true; hp.id = e.pointerId; hp.x = hp.lx = e.clientX; hp.y = e.clientY; hp.moved = 0;
+  });
+  addEventListener('pointermove', (e) => {
+    if (!hubOn) return;
+    if (e.pointerType === 'mouse') hub.pointer((e.clientX / innerWidth - 0.5) * 2, (e.clientY / innerHeight - 0.5) * 2);
+    if (!hp.down || e.pointerId !== hp.id) return;
+    const dx = e.clientX - hp.lx;
+    hp.lx = e.clientX;
+    hp.moved = Math.max(hp.moved, Math.hypot(e.clientX - hp.x, e.clientY - hp.y));
+    if (hp.moved > 6) hub.rotateBy(dx * (Math.PI * 2) / Math.max(700, innerWidth * 1.6));
+  });
+  const hubUp = (e, cancel) => {
+    if (!hp.down || e.pointerId !== hp.id) return;
+    hp.down = false;
+    if (!hubOn) return;
+    if (!cancel && hp.moved <= 8) {
+      const hit = hub.pick(e.clientX, e.clientY);
+      if (hit && hit.card !== undefined) { if (hit.card === hub.focus) openOption(hit.card); else hub.goTo(hit.card); }
+      else if (hit && hit.word) { hub.burst(); sfx.blip(440, 0.12, 0.5); sfx.blip(660, 0.08, 0.6); }
+    } else hub.settle();
+  };
+  addEventListener('pointerup', (e) => hubUp(e, false));
+  addEventListener('pointercancel', (e) => hubUp(e, true));
+  let wheelAt = 0;
+  addEventListener('wheel', (e) => {
+    if (!hubOn || holoOpen) return;
+    e.preventDefault();
+    const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+    if (Math.abs(d) < 8 || tNow - wheelAt < 0.45) return;
+    wheelAt = tNow;
+    hub.step(d > 0 ? 1 : -1);
+  }, { passive: false });
+  addEventListener('keydown', (e) => {
+    if (!hubOn || /INPUT|TEXTAREA/.test(e.target.tagName)) return;
+    if (e.key === 'Escape' && holoOpen) { closeHolo(); return; }
+    if (holoOpen) return;
+    if (e.key === 'ArrowRight') { e.preventDefault(); hub.step(1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); hub.step(-1); }
+    else if (e.key === 'Enter' && document.activeElement === document.body) { e.preventDefault(); openOption(hub.focus); }
+  });
+  // the dive, either way, with a white flash at its height
+  function transStep(dt) {
+    if (trans.k < 0) return;
+    const prev = trans.k;
+    trans.k += dt / trans.dur;
+    const k = trans.k;
+    const flash = $('flash');
+    if (trans.kind === 'in') {
+      hub.setZoom(Math.min(1, k / 0.7));
+      flash.style.opacity = String(Math.max(0, Math.min(1, (k - 0.45) / 0.25)) * (k < 0.7 ? 1 : Math.max(0, 1 - (k - 0.7) / 0.3)));
+      if (prev < 0.7 && k >= 0.7) begin();
+    } else {
+      flash.style.opacity = String(Math.min(1, k / 0.35) * (k < 0.5 ? 1 : Math.max(0, 1 - (k - 0.5) / 0.5)));
+      if (prev < 0.4 && k >= 0.4) { dock.hidden = true; showHub(false); }
+    }
+    if (k >= 1) { trans.k = -1; flash.style.opacity = '0'; }
   }
   $('enter').disabled = false;
   progress(1);
-  $('enter').addEventListener('click', () => begin(true));
+  $('enter').addEventListener('click', () => enterRoom(true));
   $('enter-quiet').hidden = false;
-  $('enter-quiet').addEventListener('click', () => begin(false));
-  if (qs.get('shot')) { begin(false); introK = 1; }
+  $('enter-quiet').addEventListener('click', () => enterRoom(false));
+  if (qs.get('shot')) { enterRoom(false); begin(); introK = 1; }
+  else if (qs.get('hub')) enterRoom(false);
 
   // ---------- camera ----------
   const S = {};
@@ -764,6 +952,7 @@ async function start() {
     renderer.setSize(innerWidth, innerHeight);
     if (post) post.setSize(innerWidth, innerHeight);
     if (post) post.rays.uniforms.uAspect.value = camera.aspect;
+    hub.resize();
   }
   addEventListener('resize', resize);
   resize();
@@ -791,6 +980,13 @@ async function start() {
     const dt = Math.min(clock.getDelta(), 1 / 20);
     tNow += dt;
     const t = tNow;
+    transStep(dt);
+    if (hubOn) {
+      hub.update(dt, t);
+      setHubBar();
+      hub.render(t);
+      return;
+    }
     jumpStep(dt);
     const st = frameCamera(dt, t);
     const h = clamp((camera.position.y - 1.6) / topY, 0, 1.05);
