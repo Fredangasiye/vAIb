@@ -18,13 +18,8 @@ To change it, replace that file. If it's ever missing, the build fetches a free 
 (Handel's Hallelujah, MIT Concert Choir, CC BY-SA, Wikimedia Commons; set `MUSIC.credit` in
 `src/apps.js` if so), and failing that the site plays a choir it makes itself.
 
-## Angels
-Every 20 to 40 seconds of climbing, two angels fight in the sky ahead (`src/angels.js`).
-They are cut from Fred's painting (`public/assets/angel_light.webp`, `angel_dark.webp`).
-`?angels=1` starts a fight straight away.
-
 ## Controls
-Phones: a Lock button sits top right from the start. Climbing (locked): swipe down to climb,
+Phones: touch is handled directly (the page claims every swipe; pinch in also climbs, spread goes back). A Lock button sits top right from the start. Climbing (locked): swipe down to climb,
 up to go back, sideways to turn your head. Looking (unlocked): you stay put and drag to look
 all round. Computers: scroll to climb, drag with the mouse to look. Turn a full circle;
 the round button top right turns you back to face the stairs.

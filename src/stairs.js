@@ -143,6 +143,8 @@ export function buildPath() {
     const L = 3.2;
     const d = dirOf(head);
     segs.push({ type: 'flat', u0: u, L, p0: pos.clone(), dir: d, head, y: 0 });
+    // the ground you start on: a round stone terrace, like the landings
+    var base = { id: 'base', index: -1, center: pos.clone().addScaledVector(d, L * 0.35), y: 0, head: Math.PI, head2: 0, base: true };
     pos.addScaledVector(d, L);
     u += L;
   }
@@ -180,7 +182,7 @@ export function buildPath() {
   const ghost = { type: 'flight', u0: u, L: 60 * RUN, p0: pos.clone(), dir: d, head, y0: pos.y, y1: pos.y + 60 * RISE, n: 60, ghost: true };
   segs.push(ghost);
   const total = landings[landings.length - 1].u + 1.2; // you stop on the summit
-  return { segs, landings, total, ghost };
+  return { segs, landings, total, ghost, base };
 }
 
 const smooth = (t) => t * t * (3 - 2 * t);
@@ -337,8 +339,8 @@ export function buildStairs(scene, path, tex, tier) {
     }
     drumGeo.computeVertexNormals();
   }
-  path.landings.forEach((L) => {
-    const R2 = L.top ? R + 1.8 : R;
+  [path.base, ...path.landings].forEach((L) => {
+    const R2 = L.top ? R + 1.8 : L.base ? R + 0.6 : R;
     const drum = new THREE.Mesh(drumGeo, matDark);
     drum.scale.set(R2 / R, 1, R2 / R);
     drum.position.set(L.center.x, L.y - 1.9, L.center.z);

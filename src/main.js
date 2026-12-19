@@ -5,7 +5,6 @@ import { buildPath, buildStairs, sampleAt, RISE } from './stairs.js';
 import { makeSky, makeClouds, makeMotes, makeBirds } from './sky.js';
 import { compass, meter, fsu, cow, plane } from './artifacts.js';
 import { makePost } from './post.js';
-import { makeAngels } from './angels.js';
 import * as sfx from './audio.js';
 
 const $ = (id) => document.getElementById(id);
@@ -85,19 +84,16 @@ async function start() {
   const loadEXR = (url) => new Promise((res, rej) => new EXRLoader().load(url, res, undefined, rej));
   const progress = (k) => { $('enter').textContent = k < 1 ? `Preparing the climb… ${Math.round(k * 100)}%` : 'Begin the climb'; };
   let done = 0;
-  const track = (p) => p.then((v) => { done++; progress(done / 8); return v; });
+  const track = (p) => p.then((v) => { done++; progress(done / 6); return v; });
   progress(0);
-  const [color, rough, normal, normal2, cloudTex, skyHdr, angelL, angelD] = await Promise.all([
+  const [color, rough, normal, normal2, cloudTex, skyHdr] = await Promise.all([
     track(loadTex('/assets/stone_c.jpg', true)),
     track(loadTex('/assets/stone_r.jpg', false)),
     track(loadTex('/assets/stone_n.webp', false)),
     track(loadTex('/assets/stone_n2.webp', false)),
     track(loadTex('/assets/cloud.webp', true)),
     track(loadEXR('/assets/sky.exr')),
-    track(loadTex('/assets/angel_light.webp', true)),
-    track(loadTex('/assets/angel_dark.webp', true)),
   ]);
-  [angelL, angelD].forEach((t) => { t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; });
   cloudTex.wrapS = cloudTex.wrapT = THREE.ClampToEdgeWrapping;
   skyHdr.mapping = THREE.EquirectangularReflectionMapping;
   const pmrem = new THREE.PMREMGenerator(renderer);
@@ -164,6 +160,24 @@ async function start() {
     const rr = 120 + rnd() * 260;
     cl.push({ x: summit.center.x + Math.sin(a) * rr, y: topY + 20 + rnd() * 70, z: summit.center.z - Math.cos(a) * rr, s: 50 + rnd() * 70, r: rnd() * 6.28, a: 0.35 + rnd() * 0.35 });
   }
+  // under and behind the first step: a bank of cloud, so the stairs seem to rise out of it
+  {
+    const base = path.base;
+    for (let i = 0; i < 46; i++) {
+      const a = rnd() * Math.PI * 2;
+      const behind = i < 26;
+      const ang = behind ? Math.PI + (rnd() - 0.5) * 2.4 : a; // mostly behind you as you start
+      const rr = behind ? 11 + rnd() * 30 : 10 + rnd() * 26;
+      cl.push({
+        x: base.center.x + Math.sin(ang) * rr,
+        y: behind ? -5 + rnd() * 6 : -9 + rnd() * 5,
+        z: base.center.z - Math.cos(ang) * rr,
+        s: 14 + rnd() * 18,
+        r: rnd() * 6.28,
+        a: 0.7 + rnd() * 0.3,
+      });
+    }
+  }
   // keep the space round each find clear, so nothing veils it
   const plinths = path.landings.filter((L) => !L.top).map((L) => new THREE.Vector3(L.plinth.x, L.y + 1.6, L.plinth.z));
   const clear = cl.filter((c) => plinths.every((p) => Math.hypot(c.x - p.x, c.y - p.y, c.z - p.z) > c.s * 0.6 + 6));
@@ -174,23 +188,6 @@ async function start() {
   const motes = makeMotes(scene, tier.motes);
   motes.mat.uniforms.uSun.value.copy(sunDir);
   motes.mat.uniforms.uPx.value = tier.dpr;
-  const glowTex = (() => {
-    const c = document.createElement('canvas');
-    c.width = c.height = 128;
-    const g = c.getContext('2d');
-    const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-    gr.addColorStop(0, 'rgba(255,255,255,1)');
-    gr.addColorStop(0.3, 'rgba(255,255,255,0.35)');
-    gr.addColorStop(1, 'rgba(255,255,255,0)');
-    g.fillStyle = gr;
-    g.fillRect(0, 0, 128, 128);
-    const t = new THREE.CanvasTexture(c);
-    t.colorSpace = THREE.SRGBColorSpace;
-    return t;
-  })();
-  const angels = makeAngels(scene, angelL, angelD, glowTex, sunDir);
-  angels.setOnClash((d, x) => sfx.clash(d, x));
-  if (qs.get('angels')) angels.force();
   const birds = makeBirds(scene, new THREE.Vector3(summit.center.x, seaY, summit.center.z));
 
   // ---------- the five finds ----------
@@ -309,7 +306,54 @@ async function start() {
     }
   });
   const stage = renderer.domElement;
+  // Phones: use touch events directly, and claim them, so the browser (or an app's
+  // in-app browser sheet) never takes the swipe. One finger climbs or looks;
+  // a pinch is also read as climbing: pinch in to climb, spread to go back.
+  let pinch = null;
+  const inPanel = (el) => el && el.closest && el.closest('#room, #finale, #intro, button, a, input, textarea');
+  const tfake = (t) => ({ clientX: t.clientX, clientY: t.clientY, pointerType: 'touch', pointerId: t.identifier });
+  document.addEventListener('touchstart', (e) => {
+    if (inPanel(e.target)) return;
+    e.preventDefault();
+    if (e.touches.length === 2) {
+      // a second finger turns the gesture into a pinch
+      dragging = false;
+      const [p, q] = e.touches;
+      pinch = { d: Math.hypot(p.clientX - q.clientX, p.clientY - q.clientY) };
+      return;
+    }
+    if (e.touches.length === 1) startDrag(tfake(e.touches[0]));
+  }, { passive: false });
+  document.addEventListener('touchmove', (e) => {
+    if (inPanel(e.target) && !dragging && !pinch) return;
+    e.preventDefault();
+    if (pinch && e.touches.length >= 2) {
+      const [p, q] = e.touches;
+      const d = Math.hypot(p.clientX - q.clientX, p.clientY - q.clientY);
+      if (mode === 'walk') { glide = 0; push(-(d - pinch.d) * 0.035); }
+      pinch.d = d;
+      return;
+    }
+    if (e.touches.length === 1) moveDrag(tfake(e.touches[0]));
+  }, { passive: false });
+  document.addEventListener('touchend', (e) => {
+    if (pinch) { if (e.touches.length < 2) pinch = null; return; }
+    const t = e.changedTouches[0];
+    if (t && dragging) endDrag(tfake(t), false);
+  }, { passive: false });
+  document.addEventListener('touchcancel', (e) => {
+    pinch = null;
+    const t = e.changedTouches[0];
+    if (t && dragging) endDrag(tfake(t), true);
+  }, { passive: false });
+  // no page zoom
+  ['gesturestart', 'gesturechange', 'gestureend'].forEach((n) => document.addEventListener(n, (e) => e.preventDefault(), { passive: false }));
+
   stage.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'mouse') return; // touches are handled above
+    startDrag(e);
+  });
+  function startDrag(e) {
     dragging = true;
     axis = null;
     dragY = dragStartY = e.clientY;
@@ -318,10 +362,13 @@ async function start() {
     glide = 0;
     samples.length = 0;
     samples.push([performance.now(), e.clientY]);
-    try { stage.setPointerCapture(e.pointerId); } catch {}
-  });
+  }
   addEventListener('pointermove', (e) => {
-    if (e.pointerType === 'mouse' && !dragging) setLean(e);
+    if (e.pointerType !== 'mouse') return;
+    if (!dragging) setLean(e);
+    else moveDrag(e);
+  });
+  function moveDrag(e) {
     if (!dragging) return;
     const dy = e.clientY - dragY;
     const dx = e.clientX - dragX;
@@ -347,7 +394,7 @@ async function start() {
       recenter = false;
       lastInput = tNow;
     }
-  });
+  }
   const endDrag = (e, cancelled) => {
     if (!dragging) return;
     dragging = false;
@@ -361,8 +408,8 @@ async function start() {
       if (performance.now() - t1 < 80) glide = clamp(((y1 - y0) / ms) * 1000 * SENS, -9, 9);
     }
   };
-  addEventListener('pointerup', (e) => endDrag(e, false));
-  addEventListener('pointercancel', (e) => endDrag(e, true));
+  addEventListener('pointerup', (e) => { if (e.pointerType === 'mouse') endDrag(e, false); });
+  addEventListener('pointercancel', (e) => { if (e.pointerType === 'mouse') endDrag(e, true); });
   function setLean(e) {
     lean.tx = clamp((e.clientX / innerWidth) * 2 - 1, -1, 1);
     lean.ty = clamp((e.clientY / innerHeight) * 2 - 1, -1, 1);
@@ -481,6 +528,8 @@ async function start() {
   });
 
   $('credit').textContent = MUSIC.credit || '';
+  // in-app browsers (TikTok, Instagram, Facebook) can steal swipes; suggest a real browser
+  if (/TikTok|musical_ly|Bytedance|Instagram|FBAN|FBAV/i.test(navigator.userAgent)) $('inapp').hidden = false;
 
   // ---------- begin ----------
   let introK = 0; // the first slow move up to the bottom step
@@ -709,7 +758,6 @@ async function start() {
     motes.mat.uniforms.uAmt.value = a.motes;
     motes.mat.uniforms.uWind.value.set(0.6, 0.05, 0.2).multiplyScalar(0.5 + a.wind);
     birds.update(t);
-    angels.update(t, dt, camera, mode !== 'intro');
     birds.group.visible = h > 0.6;
 
     // the finds: animate the near ones, light the nearest

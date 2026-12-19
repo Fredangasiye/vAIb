@@ -11,7 +11,10 @@
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; height: 100%; background: #000; color: var(--ink); font-family: var(--f); overflow: hidden; overscroll-behavior: none; -webkit-font-smoothing: antialiased; }
-body { touch-action: none; }
+html, body { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+body { position: fixed; inset: 0; }
+#stage canvas { touch-action: none; }
+#finale, #room { -webkit-user-select: text; user-select: text; }
 button { font: inherit; color: inherit; }
 #stage, #stage canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 [hidden] { display: none !important; }
@@ -114,3 +117,4 @@ body.at-top #dock { opacity: 0; pointer-events: none; }
 #lock { display: inline-flex; align-items: center; gap: 7px; }
 #lock[aria-pressed="false"] { background: rgba(245,245,247,.92); color: #000; }
 #lock[aria-pressed="false"] .shackle { d: path("M8 11V8a4 4 0 0 1 7.6-1.8"); }
+.intro-inapp { position: relative; margin: 18px 0 0; max-width: 30ch; font-size: 13px; line-height: 1.4; color: var(--warm); }

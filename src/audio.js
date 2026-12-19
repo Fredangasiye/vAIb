@@ -3,6 +3,7 @@
 let ctx = null;
 let master, windBus, padBus, fx, rev, musicBus;
 let musicOn = false;
+let musicLP, musicBass, musicHall, musicHallG;
 let muted = false;
 let started = false;
 const W = {};
@@ -68,9 +69,23 @@ export function initAudio() {
   fx = ctx.createGain();
   fx.gain.value = 0.8;
   fx.connect(master);
+  // the song runs through a closed-down filter that opens as you climb,
+  // with the low end swelling and a big hall round it: muffled at the foot, monumental at the top
   musicBus = ctx.createGain();
   musicBus.gain.value = 0;
-  musicBus.connect(master);
+  musicLP = ctx.createBiquadFilter();
+  musicLP.type = 'lowpass';
+  musicLP.frequency.value = 420;
+  musicLP.Q.value = 0.8;
+  musicBass = ctx.createBiquadFilter();
+  musicBass.type = 'lowshelf';
+  musicBass.frequency.value = 140;
+  musicBass.gain.value = 2;
+  musicHall = makeReverb(6.5);
+  musicHallG = ctx.createGain();
+  musicHallG.gain.value = 0.2;
+  musicBus.connect(musicLP).connect(musicBass).connect(master);
+  musicBass.connect(musicHall).connect(musicHallG).connect(master);
   return ctx;
 }
 
@@ -191,8 +206,13 @@ export function update(t, { wind = 0.5, height = 0, top = false }) {
   W.whistle.bp.frequency.setTargetAtTime(1600 + Math.sin(t * 0.4) * 300 + w * 400, now, 0.5);
   if (W.a.p) W.a.p.pan.setTargetAtTime(Math.sin(t * 0.13) * 0.7, now, 0.5);
   if (W.b.p) W.b.p.pan.setTargetAtTime(-Math.sin(t * 0.17) * 0.7, now, 0.5);
-  const swell = top ? 1 : 0.04 + 0.86 * Math.pow(Math.min(1, height), 1.8);
+  const hk = top ? 1 : Math.min(1, height);
+  const swell = top ? 1 : 0.06 + 0.84 * Math.pow(hk, 1.6);
   musicBus.gain.setTargetAtTime(musicOn ? swell : 0, now, top ? 1.2 : 0.8);
+  // filter opens from a muffled 420 Hz to the full song; bass and hall grow with it
+  musicLP.frequency.setTargetAtTime(420 * Math.pow(18000 / 420, Math.pow(hk, 1.3)), now, top ? 1.5 : 0.6);
+  musicBass.gain.setTargetAtTime(2 + hk * 7, now, 1);
+  musicHallG.gain.setTargetAtTime(0.2 + hk * 0.45, now, 1);
   // the made choir sits under the music, or stands in for it
   padBus.gain.setTargetAtTime(musicOn ? 0.12 + swell * 0.25 : 0.1 + swell * 1.3, now, 1.2);
   // wind drops away a little at the very top so the music fills the sky
@@ -284,46 +304,4 @@ export function arrive() {
   if (!ctx || !started) return;
   whoosh(3.2, 0.45, true);
   chime(74);
-}
-
-// Steel on steel, far off: a bright ring over a low boom, placed left or right.
-export function clash(dist = 20, pan = 0) {
-  if (!ctx || !started) return;
-  const now = ctx.currentTime;
-  const vol = Math.min(0.5, 6 / Math.max(6, dist));
-  const out = ctx.createGain();
-  out.gain.value = vol;
-  const p = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
-  if (p) { p.pan.value = Math.max(-0.8, Math.min(0.8, pan)); out.connect(p).connect(fx); p.connect(rev); }
-  else { out.connect(fx); out.connect(rev); }
-  [1, 2.76, 5.4, 8.93, 13.3].forEach((r, i) => {
-    const o = ctx.createOscillator();
-    o.type = 'sine';
-    o.frequency.value = 520 * r * (1 + (Math.random() - 0.5) * 0.02);
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.25 / (i + 1), now);
-    g.gain.exponentialRampToValueAtTime(0.0005, now + 1.6 / (1 + i * 0.4));
-    o.connect(g).connect(out);
-    o.start(now);
-    o.stop(now + 1.8);
-  });
-  const src = ctx.createBufferSource();
-  src.buffer = noiseBuffer(0.4, 'white');
-  const hp = ctx.createBiquadFilter();
-  hp.type = 'highpass';
-  hp.frequency.value = 2500;
-  const ng = ctx.createGain();
-  ng.gain.setValueAtTime(0.35, now);
-  ng.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
-  src.connect(hp).connect(ng).connect(out);
-  src.start(now);
-  const o = ctx.createOscillator();
-  o.frequency.setValueAtTime(90, now);
-  o.frequency.exponentialRampToValueAtTime(40, now + 0.5);
-  const og = ctx.createGain();
-  og.gain.setValueAtTime(0.5, now);
-  og.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
-  o.connect(og).connect(out);
-  o.start(now);
-  o.stop(now + 0.7);
 }
