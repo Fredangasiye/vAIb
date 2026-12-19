@@ -23,3 +23,8 @@ Phones: touch is handled directly (the page claims every swipe; pinch in also cl
 up to go back, sideways to turn your head. Looking (unlocked): you stay put and drag to look
 all round. Computers: scroll to climb, drag with the mouse to look. Turn a full circle;
 the round button top right turns you back to face the stairs.
+
+## The storm
+Stand still (or only look around) for about 14 seconds and the sky turns dark: lightning,
+thunder, and Fred's storm footage (`public/media/storm.mp4`, cropped to the sky) playing far off.
+Climbing brings the calm back. `?storm=1` starts it straight away.

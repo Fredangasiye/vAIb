@@ -305,3 +305,24 @@ export function arrive() {
   whoosh(3.2, 0.45, true);
   chime(74);
 }
+
+// Thunder: a crack, then a long low roll, arriving a moment after the flash.
+export function thunder(delay = 0.6, vol = 0.5) {
+  if (!ctx || !started) return;
+  const now = ctx.currentTime + delay;
+  const src = ctx.createBufferSource();
+  src.buffer = noiseBuffer(4, 'brown');
+  const lp = ctx.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.setValueAtTime(900, now);
+  lp.frequency.exponentialRampToValueAtTime(120, now + 3);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, now);
+  g.gain.linearRampToValueAtTime(vol, now + 0.06);
+  g.gain.exponentialRampToValueAtTime(vol * 0.5, now + 0.8);
+  g.gain.exponentialRampToValueAtTime(0.001, now + 3.6);
+  src.connect(lp).connect(g).connect(fx);
+  g.connect(rev);
+  src.start(now);
+  src.stop(now + 3.8);
+}

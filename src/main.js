@@ -6,6 +6,7 @@ const W_HALF = STAIR_W / 2;
 import { makeSky, makeClouds, makeMotes, makeBirds } from './sky.js';
 import { compass, meter, fsu, cow, plane } from './artifacts.js';
 import { makePost } from './post.js';
+import { makeStorm } from './storm.js';
 import * as sfx from './audio.js';
 
 const $ = (id) => document.getElementById(id);
@@ -189,6 +190,11 @@ async function start() {
   const motes = makeMotes(scene, tier.motes);
   motes.mat.uniforms.uSun.value.copy(sunDir);
   motes.mat.uniforms.uPx.value = tier.dpr;
+  const storm = makeStorm(scene, '/media/storm.mp4');
+  const STORM = { k: 0, idle: 0, flash: 0, nextBolt: 3 };
+  if (qs.get('storm')) { STORM.k = 1; STORM.idle = 100; }
+  const stormFog = new THREE.Color('#231c26'), stormZen = new THREE.Color('#120f18'), stormHor = new THREE.Color('#5a2b33');
+  const stormLit = new THREE.Color('#5b5260'), stormShade = new THREE.Color('#1c1820'), stormSun = new THREE.Color('#9a8cc0');
   const birds = makeBirds(scene, new THREE.Vector3(summit.center.x, seaY, summit.center.z));
 
   // ---------- the five finds ----------
@@ -390,7 +396,7 @@ async function start() {
       while (samples.length > 2 && now - samples[0][0] > 90) samples.shift();
     } else {
       // drag the view: pull right to look left, like turning your head
-      look.yaw -= dx * 0.0055;
+      look.yaw += dx * 0.0055; // swipe left to look left, right to look right
       if (axis === 'free') look.pitch = clamp(look.pitch + dy * 0.004, -0.6, 0.7);
       recenter = false;
       lastInput = tNow;
@@ -514,10 +520,12 @@ async function start() {
   });
   $('finale-again').addEventListener('click', () => {
     leaveTop();
-    uT = 0;
     glide = 0;
-    lastInput = tNow;
-    sfx.whoosh(2.2, 0.3, false);
+    // lift off into the light, white out, and wake at the foot of the stairs
+    jump.k = 0;
+    jump.kind = 'rise';
+    mode = 'jump';
+    sfx.whoosh(2.4, 0.4, true);
   });
   const jump = { k: -1 };
   $('home').addEventListener('click', (e) => {
@@ -527,6 +535,7 @@ async function start() {
     if (u < 1.5 || jump.k >= 0) { uT = 0; return; }
     // leap off the side of the stairs, fall into the cloud, flash white, wake at the foot
     jump.k = 0;
+    jump.kind = 'fall';
     jump.side = Math.random() < 0.5 ? -1 : 1;
     glide = 0;
     mode = 'jump';
@@ -534,10 +543,11 @@ async function start() {
   });
   function jumpStep(dt) {
     if (jump.k < 0) return;
-    jump.k += dt / 1.7;
+    jump.k += dt / (jump.kind === 'rise' ? 2.4 : 1.7);
     const k = Math.min(1, jump.k);
     const fl = $('flash');
-    if (k > 0.7) fl.style.opacity = String(Math.min(1, (k - 0.7) / 0.25));
+    const wStart = jump.kind === 'rise' ? 0.45 : 0.7;
+    if (k > wStart) fl.style.opacity = String(Math.min(1, (k - wStart) / 0.3));
     if (jump.k >= 1 && !jump.reset) {
       jump.reset = true;
       u = uT = 0;
@@ -577,6 +587,7 @@ async function start() {
     if (mode !== 'intro') return;
     if (withSound) { sfx.initAudio(); sfx.resume(); sfx.start(); sfx.music(MUSIC.url); }
     else { sfx.setMuted(true); muteBtn.setAttribute('aria-pressed', 'true'); }
+    storm.play(); // start the storm footage inside the tap, so phones allow it later
     $('intro').classList.add('gone');
     setTimeout(() => { $('intro').hidden = true; }, 1300);
     $('hud').hidden = false;
@@ -706,7 +717,15 @@ async function start() {
     roll = damp(roll, rollT, 3, dt);
 
     // mid-jump: out over the edge in an arc, then dropping fast, tipping forward
-    if (jump.k >= 0 && !jump.reset) {
+    if (jump.k >= 0 && !jump.reset && jump.kind === 'rise') {
+      const k = Math.min(1, jump.k);
+      const e2 = k * k * (3 - 2 * k);
+      eye.addScaledVector(sunDir, e2 * 26);
+      eye.y += e2 * 6;
+      const sunPitch = Math.asin(sunDir.y), sunYaw = Math.atan2(sunDir.x, -sunDir.z);
+      pitch = lerp(pitch, sunPitch, Math.min(1, k * 1.5) * 0.1);
+      yaw += wrap(sunYaw - yaw) * Math.min(1, k * 1.5) * 0.08;
+    } else if (jump.k >= 0 && !jump.reset) {
       const k = Math.min(1, jump.k);
       eye.addScaledVector(right, jump.side * (W_HALF + 1.2) * Math.min(1, k * 2.2));
       eye.y += Math.sin(Math.min(1, k * 2.5) * Math.PI) * 0.7 - Math.pow(Math.max(0, k - 0.25) / 0.75, 2) * 22;
@@ -844,7 +863,43 @@ async function start() {
     for (let i = 0; i < tabs.length; i++) tabs[i].setAttribute('aria-selected', String(i === cur));
     if (u > 2 && tNow - hintAt > 4) $('hint').classList.add('gone');
 
-    const g = sfx.update(t, { wind: a.wind, height: clamp(u / total, 0, 1), top: arrived }) || 0;
+    // ---------- the storm: stand still too long and the sky turns ----------
+    if (mode === 'walk' && !arrived && st.walkK < 0.05) STORM.idle += dt; else STORM.idle = 0;
+    const stormT = STORM.idle > 14 ? 1 : 0;
+    STORM.k = damp(STORM.k, stormT, stormT ? 0.35 : 1.6, dt);
+    const sk = STORM.k;
+    if (sk > 0.001) {
+      scene.fog.color.lerp(stormFog, sk);
+      scene.fog.density = lerp(scene.fog.density, 0.012, sk);
+      su.uFog.value.lerp(stormFog, sk);
+      su.uFogMix.value = lerp(su.uFogMix.value, 0.15, sk);
+      su.uZenith.value.lerp(stormZen, sk);
+      su.uHorizon.value.lerp(stormHor, sk);
+      su.uBelow.value.lerp(stormShade, sk);
+      su.uSunPower.value *= 1 - sk * 0.9;
+      cu.uLit.value.lerp(stormLit, sk);
+      cu.uShade.value.lerp(stormShade, sk);
+      cu.uFog.value.lerp(stormFog, sk);
+      cu.uSunCol.value.lerp(stormSun, sk * 0.7);
+      motes.mat.uniforms.uAmt.value *= 1 - sk * 0.7;
+      // lightning: a bright flicker now and then, thunder close behind
+      STORM.nextBolt -= dt;
+      if (sk > 0.5 && STORM.nextBolt <= 0) {
+        STORM.flash = 1;
+        STORM.nextBolt = 2 + Math.random() * 5;
+        sfx.thunder(0.3 + Math.random() * 1.2, 0.25 + Math.random() * 0.35);
+      }
+    }
+    STORM.flash = Math.max(0, STORM.flash - dt * 3.5);
+    const fl = STORM.flash * (0.6 + 0.4 * Math.sin(t * 60)) * sk;
+    sun.intensity = lerp(sun.intensity, 0.25, sk) + fl * 3;
+    sun.color.lerp(stormSun, sk);
+    hemi.intensity = lerp(hemi.intensity, 0.18, sk) + fl * 1.2;
+    scene.environmentIntensity = lerp(scene.environmentIntensity, 0.25, sk) + fl * 0.6;
+    renderer.toneMappingExposure = lerp(renderer.toneMappingExposure, 0.9, sk);
+    storm.update(sk, fl, camera, dt);
+
+    const g = sfx.update(t, { wind: lerp(a.wind, 1.1, STORM.k), height: clamp(u / total, 0, 1), top: arrived }) || 0;
 
     if (post) {
       sunScreen.copy(camera.position).addScaledVector(sunDir, 500).project(camera);
@@ -852,7 +907,7 @@ async function start() {
       r.uSun.value.set((sunScreen.x + 1) / 2, (sunScreen.y + 1) / 2);
       const facing = sunScreen.z < 1 ? 1 : 0;
       r.uOn.value = damp(r.uOn.value, facing, 4, dt);
-      r.uAmt.value = a.rays * (0.85 + g * 0.15);
+      r.uAmt.value = a.rays * (0.85 + g * 0.15) * (1 - STORM.k * 0.85);
       r.uThresh.value = lerp(1.0, 1.4, h);
       post.grade.uniforms.uLift.value.setScalar(a.lift);
       post.render(t);
