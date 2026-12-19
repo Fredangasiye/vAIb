@@ -19,5 +19,7 @@ placeholder (Handel's Hallelujah chorus, MIT Concert Choir, CC BY-SA, Wikimedia 
 and if that fails the site plays a choir it makes itself. Update `MUSIC.credit` in `src/apps.js`.
 
 ## Controls
-Swipe down or scroll down to climb, up to go back. A quick flick carries you on.
-Drag sideways (or arrow keys / sideways trackpad swipe) to look around at any time.
+Phones: a Lock button sits top right from the start. Climbing (locked): swipe down to climb,
+up to go back, sideways to turn your head. Looking (unlocked): you stay put and drag to look
+all round. Computers: scroll to climb, drag with the mouse to look. Turn a full circle;
+the round button top right turns you back to face the stairs.

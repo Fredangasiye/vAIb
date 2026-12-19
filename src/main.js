@@ -241,7 +241,25 @@ async function start() {
   const look = { yaw: 0, pitch: 0 };
   let glide = 0; // metres a second still to coast after a swipe
   const samples = []; // recent swipe positions, for the speed of the flick
-  let axis = null; // 'climb' or 'look', decided by the first move of each gesture
+  let axis = null; // 'climb', 'look' or 'free', decided by the first move of each gesture
+  // phones: locked = swipes climb (sideways still turns your head); unlocked = you only look around
+  const coarse = matchMedia('(pointer: coarse)').matches;
+  let locked = true;
+  let recenter = false;
+  const lockBtn = $('lock'), centerBtn = $('center');
+  if (coarse) lockBtn.hidden = false;
+  const setLock = (v) => {
+    locked = v;
+    lockBtn.setAttribute('aria-pressed', String(v));
+    lockBtn.querySelector('span').textContent = v ? 'Climbing' : 'Looking';
+    $('hint').textContent = v ? 'Swipe down to climb · tap Climbing to look around' : 'Drag to look around · tap Looking to climb again';
+    $('hint').classList.remove('gone');
+    hintAt = tNow;
+    glide = 0;
+  };
+  let hintAt = -10;
+  lockBtn.addEventListener('click', () => setLock(!locked));
+  centerBtn.addEventListener('click', () => { recenter = true; });
   const SENS = 0.018; // metres climbed per pixel of swipe
   addEventListener('wheel', (e) => {
     if (mode !== 'walk') return;
@@ -249,14 +267,14 @@ async function start() {
     const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
     const dx = e.deltaMode === 1 ? e.deltaX * 16 : e.deltaX;
     // scroll down climbs; a sideways trackpad swipe looks around
-    if (Math.abs(dx) > Math.abs(dy)) look.yaw = clamp(look.yaw + dx * 0.004, -2.4, 2.4);
+    if (Math.abs(dx) > Math.abs(dy)) look.yaw += dx * 0.004;
     else { glide = 0; push(clamp(dy, -160, 160) * 0.008); }
   }, { passive: false });
   addEventListener('keydown', (e) => {
     if (mode !== 'walk' || /INPUT|TEXTAREA/.test(e.target.tagName)) return;
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
       e.preventDefault();
-      look.yaw = clamp(look.yaw + (e.key === 'ArrowLeft' ? -0.35 : 0.35), -2.4, 2.4);
+      look.yaw += e.key === 'ArrowLeft' ? -0.35 : 0.35;
       return;
     }
     if (['ArrowDown', ' ', 'PageDown', 'ArrowUp', 'PageUp'].includes(e.key)) {
@@ -291,7 +309,9 @@ async function start() {
     if (!axis) {
       const ty = e.clientY - dragStartY, tx = e.clientX - dragStartX;
       if (Math.hypot(tx, ty) < 7) return;
-      axis = Math.abs(tx) > Math.abs(ty) * 1.1 ? 'look' : 'climb';
+      // mouse drags and unlocked phones only look; a locked phone climbs on up-down swipes
+      if (e.pointerType === 'mouse' || !locked) axis = 'free';
+      else axis = Math.abs(tx) > Math.abs(ty) * 1.1 ? 'look' : 'climb';
     }
     if (axis === 'climb') {
       // finger down climbs, finger up goes back down; the distance you swipe is the distance you climb
@@ -301,8 +321,9 @@ async function start() {
       while (samples.length > 2 && now - samples[0][0] > 90) samples.shift();
     } else {
       // drag the view: pull right to look left, like turning your head
-      look.yaw = clamp(look.yaw - dx * 0.0055, -2.4, 2.4);
-      look.pitch = clamp(look.pitch + dy * 0.004, -0.45, 0.6);
+      look.yaw -= dx * 0.0055;
+      if (axis === 'free') look.pitch = clamp(look.pitch + dy * 0.004, -0.6, 0.7);
+      recenter = false;
       lastInput = tNow;
     }
   });
@@ -452,6 +473,7 @@ async function start() {
     dock.hidden = false;
     mode = 'walk';
     introK = 0.0001;
+    if (coarse) setLock(true);
   }
   $('enter').disabled = false;
   progress(1);
@@ -542,8 +564,13 @@ async function start() {
       pitchT = lerp(pitchT, 0.2, w);
     }
     // your own head turn rides on top; it eases back as you walk on or reach a find
-    const relax = (walkK > 0.3 ? 0.5 : 0) + w * 1.6;
+    // turn freely all the way round; the angle is kept short so easing back takes the near way
+    look.yaw = wrap(look.yaw);
+    const relax = recenter ? 4 : walkK > 0.3 ? 0.5 + w * 1.6 : 0;
     if (!dragging && relax > 0) { look.yaw = damp(look.yaw, 0, relax, dt); look.pitch = damp(look.pitch, 0, relax, dt); }
+    if (recenter && Math.abs(look.yaw) < 0.02 && Math.abs(look.pitch) < 0.02) recenter = false;
+    const turned = Math.abs(look.yaw) > 0.35 || Math.abs(look.pitch) > 0.3;
+    if (centerBtn.hidden === turned) centerBtn.hidden = !turned;
     yawT += look.yaw - lean.x * 0.1;
     pitchT += look.pitch - lean.y * 0.06;
     // the intro: drift in from behind and below, slowly
@@ -690,7 +717,7 @@ async function start() {
     let cur = -1;
     path.landings.forEach((L, i) => { if (u >= L.u - 1.4) cur = i; });
     for (let i = 0; i < tabs.length; i++) tabs[i].setAttribute('aria-selected', String(i === cur));
-    if (u > 2) $('hint').classList.add('gone');
+    if (u > 2 && tNow - hintAt > 4) $('hint').classList.add('gone');
 
     const g = sfx.update(t, { wind: a.wind, height: clamp(u / total, 0, 1), top: arrived }) || 0;
 
