@@ -13,10 +13,15 @@ find each app as an object on a landing, and reach open sky at the top.
 - Debug: `?at=career|mayor|fsu|lobola|sharp|summit`, `?u=metres`, `?q=low|mid|high`, `?shot=1`.
 
 ## Music
-The climb plays `public/music/heaven.mp3`, quiet at the bottom and full at the top.
-To use your own song, commit it at that path. Without one, the build fetches the free
-placeholder (Handel's Hallelujah chorus, MIT Concert Choir, CC BY-SA, Wikimedia Commons),
-and if that fails the site plays a choir it makes itself. Update `MUSIC.credit` in `src/apps.js`.
+The climb plays Fred's song, `public/music/heaven.mp3`, quiet at the bottom and full at the top.
+To change it, replace that file. If it's ever missing, the build fetches a free placeholder
+(Handel's Hallelujah, MIT Concert Choir, CC BY-SA, Wikimedia Commons; set `MUSIC.credit` in
+`src/apps.js` if so), and failing that the site plays a choir it makes itself.
+
+## Angels
+Every 20 to 40 seconds of climbing, two angels fight in the sky ahead (`src/angels.js`).
+They are cut from Fred's painting (`public/assets/angel_light.webp`, `angel_dark.webp`).
+`?angels=1` starts a fight straight away.
 
 ## Controls
 Phones: a Lock button sits top right from the start. Climbing (locked): swipe down to climb,

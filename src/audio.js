@@ -285,3 +285,45 @@ export function arrive() {
   whoosh(3.2, 0.45, true);
   chime(74);
 }
+
+// Steel on steel, far off: a bright ring over a low boom, placed left or right.
+export function clash(dist = 20, pan = 0) {
+  if (!ctx || !started) return;
+  const now = ctx.currentTime;
+  const vol = Math.min(0.5, 6 / Math.max(6, dist));
+  const out = ctx.createGain();
+  out.gain.value = vol;
+  const p = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+  if (p) { p.pan.value = Math.max(-0.8, Math.min(0.8, pan)); out.connect(p).connect(fx); p.connect(rev); }
+  else { out.connect(fx); out.connect(rev); }
+  [1, 2.76, 5.4, 8.93, 13.3].forEach((r, i) => {
+    const o = ctx.createOscillator();
+    o.type = 'sine';
+    o.frequency.value = 520 * r * (1 + (Math.random() - 0.5) * 0.02);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.25 / (i + 1), now);
+    g.gain.exponentialRampToValueAtTime(0.0005, now + 1.6 / (1 + i * 0.4));
+    o.connect(g).connect(out);
+    o.start(now);
+    o.stop(now + 1.8);
+  });
+  const src = ctx.createBufferSource();
+  src.buffer = noiseBuffer(0.4, 'white');
+  const hp = ctx.createBiquadFilter();
+  hp.type = 'highpass';
+  hp.frequency.value = 2500;
+  const ng = ctx.createGain();
+  ng.gain.setValueAtTime(0.35, now);
+  ng.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+  src.connect(hp).connect(ng).connect(out);
+  src.start(now);
+  const o = ctx.createOscillator();
+  o.frequency.setValueAtTime(90, now);
+  o.frequency.exponentialRampToValueAtTime(40, now + 0.5);
+  const og = ctx.createGain();
+  og.gain.setValueAtTime(0.5, now);
+  og.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
+  o.connect(og).connect(out);
+  o.start(now);
+  o.stop(now + 0.7);
+}

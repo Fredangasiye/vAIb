@@ -70,7 +70,7 @@ export const APPS = {
 // (it then wins over the placeholder), or change url below.
 export const MUSIC = {
   url: '/music/heaven.mp3',
-  credit: "Music: Handel's Hallelujah chorus, MIT Concert Choir, CC BY-SA, via Wikimedia Commons",
+  credit: '',
 };
 
 export const ORDER = ['career', 'mayor', 'fsu', 'lobola', 'sharp'];

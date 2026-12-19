@@ -5,6 +5,7 @@ import { buildPath, buildStairs, sampleAt, RISE } from './stairs.js';
 import { makeSky, makeClouds, makeMotes, makeBirds } from './sky.js';
 import { compass, meter, fsu, cow, plane } from './artifacts.js';
 import { makePost } from './post.js';
+import { makeAngels } from './angels.js';
 import * as sfx from './audio.js';
 
 const $ = (id) => document.getElementById(id);
@@ -84,16 +85,19 @@ async function start() {
   const loadEXR = (url) => new Promise((res, rej) => new EXRLoader().load(url, res, undefined, rej));
   const progress = (k) => { $('enter').textContent = k < 1 ? `Preparing the climb… ${Math.round(k * 100)}%` : 'Begin the climb'; };
   let done = 0;
-  const track = (p) => p.then((v) => { done++; progress(done / 6); return v; });
+  const track = (p) => p.then((v) => { done++; progress(done / 8); return v; });
   progress(0);
-  const [color, rough, normal, normal2, cloudTex, skyHdr] = await Promise.all([
+  const [color, rough, normal, normal2, cloudTex, skyHdr, angelL, angelD] = await Promise.all([
     track(loadTex('/assets/stone_c.jpg', true)),
     track(loadTex('/assets/stone_r.jpg', false)),
     track(loadTex('/assets/stone_n.webp', false)),
     track(loadTex('/assets/stone_n2.webp', false)),
     track(loadTex('/assets/cloud.webp', true)),
     track(loadEXR('/assets/sky.exr')),
+    track(loadTex('/assets/angel_light.webp', true)),
+    track(loadTex('/assets/angel_dark.webp', true)),
   ]);
+  [angelL, angelD].forEach((t) => { t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; });
   cloudTex.wrapS = cloudTex.wrapT = THREE.ClampToEdgeWrapping;
   skyHdr.mapping = THREE.EquirectangularReflectionMapping;
   const pmrem = new THREE.PMREMGenerator(renderer);
@@ -170,6 +174,23 @@ async function start() {
   const motes = makeMotes(scene, tier.motes);
   motes.mat.uniforms.uSun.value.copy(sunDir);
   motes.mat.uniforms.uPx.value = tier.dpr;
+  const glowTex = (() => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const g = c.getContext('2d');
+    const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    gr.addColorStop(0, 'rgba(255,255,255,1)');
+    gr.addColorStop(0.3, 'rgba(255,255,255,0.35)');
+    gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr;
+    g.fillRect(0, 0, 128, 128);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  })();
+  const angels = makeAngels(scene, angelL, angelD, glowTex, sunDir);
+  angels.setOnClash((d, x) => sfx.clash(d, x));
+  if (qs.get('angels')) angels.force();
   const birds = makeBirds(scene, new THREE.Vector3(summit.center.x, seaY, summit.center.z));
 
   // ---------- the five finds ----------
@@ -688,6 +709,7 @@ async function start() {
     motes.mat.uniforms.uAmt.value = a.motes;
     motes.mat.uniforms.uWind.value.set(0.6, 0.05, 0.2).multiplyScalar(0.5 + a.wind);
     birds.update(t);
+    angels.update(t, dt, camera, mode !== 'intro');
     birds.group.visible = h > 0.6;
 
     // the finds: animate the near ones, light the nearest
