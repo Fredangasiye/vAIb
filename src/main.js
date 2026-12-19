@@ -191,6 +191,11 @@ async function start() {
   motes.mat.uniforms.uSun.value.copy(sunDir);
   motes.mat.uniforms.uPx.value = tier.dpr;
   const storm = makeStorm(scene, '/media/storm.mp4');
+  // the angels' battle, far off in the sky as you climb (Fred's footage, looped back and forth)
+  const angelsFilm = makeStorm(scene, '/media/angels.mp4', {
+    size: 84, dist: 150, yawOffset: -0.22, follow: 0.35, order: 1, // drawn over the mist sprites, with its own clouds and haze to sit in them
+    height: 72, // high enough to clear the stairs rising ahead
+  });
   const STORM = { k: 0, idle: 0, flash: 0, nextBolt: 3 };
   if (qs.get('storm')) { STORM.k = 1; STORM.idle = 100; }
   const stormFog = new THREE.Color('#231c26'), stormZen = new THREE.Color('#120f18'), stormHor = new THREE.Color('#5a2b33');
@@ -587,7 +592,8 @@ async function start() {
     if (mode !== 'intro') return;
     if (withSound) { sfx.initAudio(); sfx.resume(); sfx.start(); sfx.music(MUSIC.url); }
     else { sfx.setMuted(true); muteBtn.setAttribute('aria-pressed', 'true'); }
-    storm.play(); // start the storm footage inside the tap, so phones allow it later
+    storm.play(); // start the footage inside the tap, so phones allow it later
+    angelsFilm.play();
     $('intro').classList.add('gone');
     setTimeout(() => { $('intro').hidden = true; }, 1300);
     $('hud').hidden = false;
@@ -626,10 +632,11 @@ async function start() {
       lastInput = tNow;
       if (uT <= 0 || uT >= total) glide = 0;
     } else glide = 0;
-    if (!dragging && tNow - lastInput > 0.9 && mode === 'walk') {
-      // landings hold you gently: settle on a find if you stop near one
+    if (!dragging && tNow - lastInput > 0.3 && Math.abs(glide) < 0.6 && mode === 'walk') {
+      // magnetic landings: ease in onto a find when you slow down near one
       for (const L of path.landings) {
-        if (Math.abs(uT - L.u) < 1.1) { uT = damp(uT, L.u, 2, dt); break; }
+        const d = Math.abs(uT - L.u);
+        if (d < 2.2) { uT = damp(uT, L.u, 4.5, dt); glide = 0; break; }
       }
     }
     if (pendingOpen && Math.abs(u - uT) < 0.15) openRoom(pendingOpen);
@@ -670,9 +677,10 @@ async function start() {
       const d = Math.abs(u - L.u);
       if (d < nearD) { nearD = d; near = L; }
     }
-    const w = sm(2.6, 0.35, nearD);
+    const w = sm(2.4, 0.5, nearD);
     // only turn to a find once you've stopped there; while climbing past, keep looking up the stairs
-    frameCamera.still = damp(frameCamera.still || 0, walkK < 0.15 ? 1 : 0, walkK < 0.15 ? 1.4 : 5, dt);
+    // ...unless you're slowing in to it: then the view swings round to face it
+    frameCamera.still = damp(frameCamera.still || 0, walkK < 0.45 ? 1 : 0, walkK < 0.45 ? 2.2 : 5, dt);
     const wf = w * frameCamera.still;
     if (near && !near.top) {
       const f = finds[near.id];
@@ -898,6 +906,12 @@ async function start() {
     scene.environmentIntensity = lerp(scene.environmentIntensity, 0.25, sk) + fl * 0.6;
     renderer.toneMappingExposure = lerp(renderer.toneMappingExposure, 0.9, sk);
     storm.update(sk, fl, camera, dt);
+    // the battle shows through the middle of the climb, faint, and gives way to the storm
+    const ak = sm(0.1, 0.25, h) * (1 - sm(0.9, 0.99, h)) * (1 - sk) * (mode === 'walk' || mode === 'jump' ? 1 : 0);
+    angelsFilm.mat.uniforms.uHaze.value.copy(scene.fog.color);
+    angelsFilm.mat.uniforms.uHazeAmt.value = lerp(0.3, 0.15, h);
+    angelsFilm.opts.yawOffset = camera.aspect < 1 ? -0.1 : -0.3;
+    angelsFilm.update(ak * 0.85, 0, camera, dt);
 
     const g = sfx.update(t, { wind: lerp(a.wind, 1.1, STORM.k), height: clamp(u / total, 0, 1), top: arrived }) || 0;
 
