@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { EXRLoader } from 'three/examples/jsm/loaders/EXRLoader.js';
 import { APPS, ORDER, MUSIC, mailto } from './apps.js';
-import { buildPath, buildStairs, sampleAt, RISE } from './stairs.js';
+import { buildPath, buildStairs, sampleAt, RISE, W as STAIR_W } from './stairs.js';
+const W_HALF = STAIR_W / 2;
 import { makeSky, makeClouds, makeMotes, makeBirds } from './sky.js';
 import { compass, meter, fsu, cow, plane } from './artifacts.js';
 import { makePost } from './post.js';
@@ -518,7 +519,46 @@ async function start() {
     lastInput = tNow;
     sfx.whoosh(2.2, 0.3, false);
   });
-  $('home').addEventListener('click', (e) => { e.preventDefault(); leaveTop(); if (mode === 'room') closeRoom(); uT = 0; });
+  const jump = { k: -1 };
+  $('home').addEventListener('click', (e) => {
+    e.preventDefault();
+    if (mode === 'room') closeRoom();
+    leaveTop();
+    if (u < 1.5 || jump.k >= 0) { uT = 0; return; }
+    // leap off the side of the stairs, fall into the cloud, flash white, wake at the foot
+    jump.k = 0;
+    jump.side = Math.random() < 0.5 ? -1 : 1;
+    glide = 0;
+    mode = 'jump';
+    sfx.whoosh(1.8, 0.45, false);
+  });
+  function jumpStep(dt) {
+    if (jump.k < 0) return;
+    jump.k += dt / 1.7;
+    const k = Math.min(1, jump.k);
+    const fl = $('flash');
+    if (k > 0.7) fl.style.opacity = String(Math.min(1, (k - 0.7) / 0.25));
+    if (jump.k >= 1 && !jump.reset) {
+      jump.reset = true;
+      u = uT = 0;
+      prevU = 0;
+      look.yaw = look.pitch = 0;
+      frameCamera.first = undefined;
+      jump.k = 1;
+    }
+    if (jump.reset) {
+      // hold the white a beat, then let the world come back
+      jump.hold = (jump.hold || 0) + dt;
+      if (jump.hold > 0.35) {
+        fl.style.transition = 'opacity 1.4s ease';
+        fl.style.opacity = '0';
+        mode = 'walk';
+        lastInput = tNow;
+        setTimeout(() => { fl.style.transition = ''; }, 1500);
+        jump.k = -1; jump.reset = false; jump.hold = 0;
+      }
+    }
+  }
   const muteBtn = $('mute');
   muteBtn.addEventListener('click', () => {
     const m = !sfx.isMuted();
@@ -603,7 +643,7 @@ async function start() {
     // the body: step bob, side to side, breathing, the wind leaning on you
     const ph = (S.seg.type === 'flight' ? S.step : u / 0.72) * Math.PI;
     const bob = -Math.abs(Math.sin(ph)) * 0.05 * walkK;
-    const swayX = Math.sin(ph * 0.5) * 0.03 * walkK;
+    const swayX = Math.sin(ph * 0.5) * 0.015 * walkK;
     const breath = Math.sin(t * 1.15) * 0.008;
     const gust = Math.sin(t * 0.23) * Math.sin(t * 0.61 + 1.3);
     const right = tmp.set(-S.dir.z, 0, S.dir.x);
@@ -620,13 +660,16 @@ async function start() {
       if (d < nearD) { nearD = d; near = L; }
     }
     const w = sm(2.6, 0.35, nearD);
+    // only turn to a find once you've stopped there; while climbing past, keep looking up the stairs
+    frameCamera.still = damp(frameCamera.still || 0, walkK < 0.15 ? 1 : 0, walkK < 0.15 ? 1.4 : 5, dt);
+    const wf = w * frameCamera.still;
     if (near && !near.top) {
       const f = finds[near.id];
       tmp.copy(f.group.position).sub(eye);
       const yawF = Math.atan2(tmp.x, -tmp.z);
       const pitchF = Math.atan2(tmp.y, Math.hypot(tmp.x, tmp.z));
-      yawT = yawT + wrap(yawF - yawT) * w;
-      pitchT = lerp(pitchT, pitchF + 0.02, w);
+      yawT = yawT + wrap(yawF - yawT) * wf;
+      pitchT = lerp(pitchT, pitchF + 0.02, wf);
     } else if (near && near.top) {
       // at the top, lift your eyes to the open sky and the sun
       const yawS = Math.atan2(sunDir.x, -sunDir.z);
@@ -636,7 +679,7 @@ async function start() {
     // your own head turn rides on top; it eases back as you walk on or reach a find
     // turn freely all the way round; the angle is kept short so easing back takes the near way
     look.yaw = wrap(look.yaw);
-    const relax = recenter ? 4 : walkK > 0.3 ? 0.5 + w * 1.6 : 0;
+    const relax = recenter ? 4 : walkK > 0.3 ? 0.5 + wf * 1.6 : 0;
     if (!dragging && relax > 0) { look.yaw = damp(look.yaw, 0, relax, dt); look.pitch = damp(look.pitch, 0, relax, dt); }
     if (recenter && Math.abs(look.yaw) < 0.02 && Math.abs(look.pitch) < 0.02) recenter = false;
     const turned = Math.abs(look.yaw) > 0.35 || Math.abs(look.pitch) > 0.3;
@@ -655,11 +698,22 @@ async function start() {
     lean.x = damp(lean.x, lean.tx, 2.2, dt);
     lean.y = damp(lean.y, lean.ty, 2.2, dt);
     if (frameCamera.first === undefined) { frameCamera.first = false; yaw = yawT; pitch = pitchT; }
-    yaw += wrap(yawT - yaw) * (1 - Math.exp(-3.2 * dt));
+    // the head follows the stairs' turns gently, a little slower while you climb
+    const yawRate = dragging && !locked ? 8 : lerp(2.6, 1.6, walkK);
+    yaw += wrap(yawT - yaw) * (1 - Math.exp(-yawRate * dt));
     pitch = damp(pitch, pitchT, 3.2, dt);
-    const rollT = -wrap(yawT - yaw) * 0.12 + gust * 0.006 + Math.sin(ph * 0.5) * 0.006 * walkK;
+    const rollT = -wrap(yawT - yaw) * 0.05 + gust * 0.004 + Math.sin(ph * 0.5) * 0.003 * walkK;
     roll = damp(roll, rollT, 3, dt);
 
+    // mid-jump: out over the edge in an arc, then dropping fast, tipping forward
+    if (jump.k >= 0 && !jump.reset) {
+      const k = Math.min(1, jump.k);
+      eye.addScaledVector(right, jump.side * (W_HALF + 1.2) * Math.min(1, k * 2.2));
+      eye.y += Math.sin(Math.min(1, k * 2.5) * Math.PI) * 0.7 - Math.pow(Math.max(0, k - 0.25) / 0.75, 2) * 22;
+      pitch = lerp(pitch, -1.1, Math.min(1, k * 1.4) * 0.12);
+      yaw += jump.side * dt * 0.5 * k;
+      roll = lerp(roll, jump.side * 0.35, 0.05);
+    }
     camera.position.copy(eye);
     lookAt.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)).add(eye);
     camera.up.set(0, 1, 0);
@@ -709,6 +763,7 @@ async function start() {
     const dt = Math.min(clock.getDelta(), 1 / 20);
     tNow += dt;
     const t = tNow;
+    jumpStep(dt);
     const st = frameCamera(dt, t);
     const h = clamp((camera.position.y - 1.6) / topY, 0, 1.05);
     const a = atmos(h);
