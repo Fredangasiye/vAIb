@@ -207,7 +207,7 @@ async function start() {
   const finds = {};
   path.landings.forEach((L) => {
     if (L.top) return;
-    const f = makers[L.id]();
+    const f = makers[L.id]({ stone: stairs.mat });
     f.group.position.set(L.plinth.x, L.y + 1.62, L.plinth.z);
     // turn to face the walk in, a little toward where you stand
     const toC = new THREE.Vector3().subVectors(L.center, L.plinth);
@@ -680,6 +680,7 @@ async function start() {
     const w = sm(2.4, 0.5, nearD);
     // only turn to a find once you've stopped there; while climbing past, keep looking up the stairs
     // ...unless you're slowing in to it: then the view swings round to face it
+    if (frameCamera.first === undefined) frameCamera.still = 1;
     frameCamera.still = damp(frameCamera.still || 0, walkK < 0.45 ? 1 : 0, walkK < 0.45 ? 2.2 : 5, dt);
     const wf = w * frameCamera.still;
     if (near && !near.top) {
