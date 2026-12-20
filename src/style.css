@@ -213,3 +213,7 @@ body.at-top #cta, body.in-panel #cta { opacity: 0; pointer-events: none; }
 #holo .joke cite { display: block; margin-top: 10px; font-size: 14px; font-style: normal; color: var(--cy); letter-spacing: .04em; }
 #holo .kid { margin: 0; font-size: 17px; font-weight: 600; color: var(--cy); opacity: 0; transform: translateY(6px); transition: opacity .4s var(--ease), transform .4s var(--ease); }
 #holo .kid.on { opacity: 1; transform: none; }
+
+.walk-hint { position: fixed; left: 50%; bottom: calc(60px + var(--safe-b)); transform: translate(-50%, 10px); z-index: 13; margin: 0; padding: 12px 20px; font: 500 13px/1 var(--mono); letter-spacing: .2em; text-transform: uppercase; color: var(--cy); border: 1px solid var(--cy2); background: rgba(4, 18, 28, .55); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); opacity: 0; transition: opacity .8s var(--ease), transform .8s var(--ease); pointer-events: none; white-space: nowrap; }
+.walk-hint.on { opacity: 1; transform: translate(-50%, 0); animation: hintpulse 2.4s ease-in-out infinite; }
+@keyframes hintpulse { 50% { border-color: var(--cy); } }

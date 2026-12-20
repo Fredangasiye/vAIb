@@ -328,6 +328,7 @@ export function makeHub(renderer, tier, font) {
   const pointer = { x: 0, y: 0, tx: 0, ty: 0 };
   let zoom = 0; // the dive towards a card when it's opened
   let walk = 0; // the walk into the word, for the vision
+  let aside = 0; // the panels slide out of the way for the walk
   function frame() {
     camera.aspect = innerWidth / innerHeight;
     camera.fov = camera.aspect < 0.8 ? 58 : 48;
@@ -370,6 +371,7 @@ export function makeHub(renderer, tier, font) {
     burst() { state.burst = 0; },
     setZoom(z) { zoom = z; },
     setWalk(w) { walk = w; },
+    setAside(a) { aside = a; },
     powerUp() { t0.v = 0; },
     resize(dpr) {
       frame();
@@ -402,14 +404,15 @@ export function makeHub(renderer, tier, font) {
       focus = focusIndex();
       cards.forEach((m, i) => {
         const th = i * STEP + ring.a;
-        const x = Math.sin(th) * R, z = Math.cos(th) * R;
+        const ra = R * (1 + aside * 0.9);
+        const x = Math.sin(th) * ra + Math.sign(Math.sin(th) || 1) * aside * 2.5, z = Math.cos(th) * ra;
         m.position.set(x, CARD_Y + Math.sin(t * 0.9 + i * 1.7) * 0.06, z);
         m.rotation.set(0, Math.atan2(camera.position.x - x, camera.position.z - z), 0);
         const front = Math.max(0, Math.cos(th));
         const u = m.userData.mat.uniforms;
         u.uT.value = t;
         u.uFocus.value = damp(u.uFocus.value, i === focus ? 1 : front * 0.35, 8, dt);
-        u.uShow.value = clamp((p - 1.4 - i * 0.18) / 0.6, 0, 1);
+        u.uShow.value = clamp((p - 1.4 - i * 0.18) / 0.6, 0, 1) * (1 - aside);
         const s = 1 + u.uFocus.value * 0.12;
         m.scale.set(s, s, s);
       });

@@ -197,10 +197,13 @@ async function start() {
   motes.mat.uniforms.uPx.value = tier.dpr;
   const storm = makeStorm(scene, '/media/storm.mp4');
   // the angels' battle, far off in the sky as you climb (Fred's footage, looped back and forth)
+  let angelsDone = false; // the battle plays once, then it's gone
   const angelsFilm = makeStorm(scene, '/media/angels.mp4', {
     size: 84, dist: 150, yawOffset: -0.22, follow: 0.35, order: 1, // drawn over the mist sprites, with its own clouds and haze to sit in them
     height: 72, // high enough to clear the stairs rising ahead
   });
+  angelsFilm.video.loop = false;
+  angelsFilm.video.addEventListener('ended', () => { angelsDone = true; });
   const STORM = { k: 0, idle: 0, flash: 0, nextBolt: 3 };
   const rainFx = makeRain(scene, tier.level === 'low' ? 700 : tier.level === 'mid' ? 1300 : 2200);
   if (qs.get('storm')) { STORM.k = 1; STORM.idle = 100; }
@@ -626,8 +629,8 @@ async function start() {
     if (mode !== 'intro') return;
     if (withSound) { sfx.initAudio(); sfx.resume(); sfx.start(); sfx.music(MUSIC.url); }
     else { sfx.setMuted(true); muteBtn.setAttribute('aria-pressed', 'true'); }
-    storm.play(); // start the footage inside the tap, so phones allow it later
-    angelsFilm.play();
+    // wake the footage inside the tap, so phones allow it later, then hold it until the climb
+    { const v = angelsFilm.video; const p = v.play(); if (p && p.then) p.then(() => { v.pause(); v.currentTime = 0; }).catch(() => {}); }
     $('intro').classList.add('gone');
     setTimeout(() => { $('intro').hidden = true; }, 1300);
     showHub(true);
@@ -696,10 +699,15 @@ async function start() {
     if (o.id === 'vision') {
       // walk into the word: its light grows until there's nothing but white
       if (!vision) { vision = makeVision(renderer, tier, font); vision.resize(hubDpr); }
-      trans.k = 0; trans.kind = 'vision'; trans.dur = 4.2;
+      // the panels move aside and you walk toward the word yourself
+      walkV.on = true; walkV.w = 0; walkV.aside = 0; walkV.fired = false;
       hubbar.classList.add('off');
       $('cta').hidden = true;
-      sfx.whoosh(4.0, 0.35, true);
+      $('walk-hint').textContent = coarse ? 'Swipe down to move forward' : 'Scroll down to move forward';
+      $('walk-hint').hidden = false;
+      $('vision-skip').hidden = false;
+      requestAnimationFrame(() => $('walk-hint').classList.add('on'));
+      sfx.whoosh(1.4, 0.25, true);
       return;
     }
     if (o.id === 'stairs') {
@@ -820,6 +828,46 @@ async function start() {
       setTimeout(() => openOption(OPTIONS.findIndex((o) => o.id === 'stairs')), 300);
     } else { releaseCap(); uT = L.u; lastInput = tNow; }
   }
+  // the walk toward the word, steered by the visitor; close enough, and the light takes over
+  const walkV = { on: false, w: 0, shown: 0, aside: 0, fired: false };
+  const walkBy = (d) => { if (!walkV.on || walkV.fired) return; walkV.w = clamp(walkV.w + d, 0, 1); if (walkV.w > 0.04) $('walk-hint').classList.remove('on'); };
+  function walkStep(dt) {
+    if (!walkV.on) return;
+    walkV.aside = Math.min(1, walkV.aside + dt / 0.8);
+    hub.setAside(walkV.aside * walkV.aside * (3 - 2 * walkV.aside));
+    walkV.shown = damp(walkV.shown, walkV.w, 4, dt);
+    const w = walkV.shown;
+    hub.setWalk(w);
+    const white = clamp((w - 0.5) / 0.32, 0, 1);
+    const flash = $('flash');
+    if (!walkV.fired) flash.style.opacity = String(white * white * white);
+    if (!walkV.fired && walkV.w >= 0.82 && w >= 0.8) {
+      walkV.fired = true;
+      walkV.fireT = 0;
+      sfx.whoosh(1.6, 0.4, true);
+    }
+    if (walkV.fired) {
+      walkV.fireT += dt;
+      walkV.w = 1;
+      flash.style.opacity = '1';
+      if (walkV.fireT > 0.5) {
+        walkV.on = false;
+        $('walk-hint').hidden = true;
+        hub.setAside(0);
+        startVision();
+        trans.k = 0.8; trans.kind = 'vision'; trans.dur = 1.6; // fade the white away
+      }
+    }
+  }
+  function cancelWalk() {
+    walkV.on = false;
+    hub.setWalk(0); hub.setAside(0);
+    $('flash').style.opacity = '0';
+    $('walk-hint').hidden = true;
+    $('vision-skip').hidden = true;
+    hubbar.classList.remove('off');
+    $('cta').hidden = false;
+  }
   // the vision ride: a glass elevator up through the city of the future
   function startVision() {
     hubOn = false;
@@ -843,7 +891,7 @@ async function start() {
     trans.k = 0; trans.kind = 'out'; trans.dur = 1.0;
     mode = 'jump';
   }
-  $('vision-skip').addEventListener('click', endVision);
+  $('vision-skip').addEventListener('click', () => (walkV.on ? cancelWalk() : endVision()));
   $('vision-back').addEventListener('click', endVision);
   $('vision-quote').addEventListener('click', () => { endVision(); setTimeout(() => openHolo('quote'), 900); });
   // back to the room from the stairs
@@ -859,11 +907,13 @@ async function start() {
   // swipe the ring round, tap a panel
   const hp = { down: false, x: 0, y: 0, lx: 0, moved: 0, id: null };
   stage.addEventListener('pointerdown', (e) => {
+    if (walkV.on) { hp.down = true; hp.id = e.pointerId; hp.x = hp.lx = e.clientX; hp.y = hp.ly = e.clientY; hp.moved = 0; return; }
     if (visionOn) { hp.down = true; hp.id = e.pointerId; hp.x = hp.lx = e.clientX; hp.y = e.clientY; hp.moved = 0; return; }
     if (!hubOn || trans.k >= 0 || holoOpen) return;
     hp.down = true; hp.id = e.pointerId; hp.x = hp.lx = e.clientX; hp.y = e.clientY; hp.moved = 0;
   });
   addEventListener('pointermove', (e) => {
+    if (walkV.on && hp.down && e.pointerId === hp.id) { walkBy((e.clientY - hp.ly) * 0.0022); hp.ly = e.clientY; return; }
     if (visionOn && hp.down && e.pointerId === hp.id) { vision.drag(e.clientX - hp.lx); hp.lx = e.clientX; return; }
     if (!hubOn) return;
     if (e.pointerType === 'mouse') hub.pointer((e.clientX / innerWidth - 0.5) * 2, (e.clientY / innerHeight - 0.5) * 2);
@@ -876,7 +926,7 @@ async function start() {
   const hubUp = (e, cancel) => {
     if (!hp.down || e.pointerId !== hp.id) return;
     hp.down = false;
-    if (visionOn) return;
+    if (visionOn || walkV.on) return;
     if (!hubOn) return;
     if (!cancel && hp.moved <= 8) {
       const hit = hub.pick(e.clientX, e.clientY);
@@ -888,6 +938,7 @@ async function start() {
   addEventListener('pointercancel', (e) => hubUp(e, true));
   let wheelAt = 0;
   addEventListener('wheel', (e) => {
+    if (walkV.on) { e.preventDefault(); walkBy(clamp(e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY, -120, 120) * 0.0012); return; }
     if (!hubOn || holoOpen) return;
     e.preventDefault();
     const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
@@ -896,6 +947,7 @@ async function start() {
     hub.step(d > 0 ? 1 : -1);
   }, { passive: false });
   addEventListener('keydown', (e) => {
+    if (walkV.on) { if (e.key === 'ArrowDown' || e.key === ' ') { e.preventDefault(); walkBy(0.08); } else if (e.key === 'ArrowUp') walkBy(-0.08); else if (e.key === 'Escape') cancelWalk(); return; }
     if (!hubOn || /INPUT|TEXTAREA/.test(e.target.tagName)) return;
     if (e.key === 'Escape' && holoOpen) { closeHolo(); return; }
     if (holoOpen) return;
@@ -911,11 +963,7 @@ async function start() {
     const k = trans.k;
     const flash = $('flash');
     if (trans.kind === 'vision') {
-      hub.setWalk(Math.min(1, k / 0.8));
-      const w = clamp((k - 0.35) / 0.45, 0, 1);
-      flash.style.opacity = String(k < 0.8 ? w * w * w : Math.max(0, 1 - (k - 0.85) / 0.15 * 0.0));
-      if (prev < 0.8 && k >= 0.8) startVision();
-      if (k >= 0.8) flash.style.opacity = String(Math.max(0, 1 - (k - 0.8) / 0.2));
+      flash.style.opacity = String(Math.max(0, 1 - (k - 0.8) / 0.2));
     } else if (trans.kind === 'in') {
       hub.setZoom(Math.min(1, k / 0.7));
       flash.style.opacity = String(Math.max(0, Math.min(1, (k - 0.45) / 0.25)) * (k < 0.7 ? 1 : Math.max(0, 1 - (k - 0.7) / 0.3)));
@@ -1124,6 +1172,7 @@ async function start() {
     tNow += dt;
     const t = tNow;
     transStep(dt);
+    walkStep(dt);
     if (visionOn || (trans.k >= 0 && trans.kind === 'out' && mode === 'jump' && vision && !hubOn && dock.hidden)) {
       if (visionOn) {
         const k = vision.update(dt);
@@ -1261,7 +1310,7 @@ async function start() {
     hemi.intensity = lerp(hemi.intensity, 0.18, sk) + fl * 1.2;
     scene.environmentIntensity = lerp(scene.environmentIntensity, 0.25, sk) + fl * 0.6;
     renderer.toneMappingExposure = lerp(renderer.toneMappingExposure, 0.9, sk);
-    storm.update(sk, fl, camera, dt);
+    storm.update(0, fl, camera, dt); // the dark sky is cloud and weather only
     const rk = sm(0.35, 0.8, sk);
     rainFx.update(rk, t, camera, fl);
     sfx.rain(mode === 'walk' || mode === 'jump' || mode === 'room' || mode === 'panel' ? rk : 0);
@@ -1270,7 +1319,7 @@ async function start() {
     angelsFilm.mat.uniforms.uHaze.value.copy(scene.fog.color);
     angelsFilm.mat.uniforms.uHazeAmt.value = lerp(0.3, 0.15, h);
     angelsFilm.opts.yawOffset = camera.aspect < 1 ? -0.1 : -0.3;
-    angelsFilm.update(ak * 0.85, 0, camera, dt);
+    angelsFilm.update(angelsDone ? 0 : ak * 0.85, 0, camera, dt);
 
     const g = sfx.update(t, { wind: lerp(a.wind, 1.1, sk), height: clamp(u / total, 0, 1), top: arrived }) || 0;
 
