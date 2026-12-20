@@ -199,3 +199,12 @@ body.at-top #cta, body.in-panel #cta { opacity: 0; pointer-events: none; }
 #holo .appcard .acts { grid-column: 2; grid-row: 1 / span 2; display: flex; flex-direction: column; gap: 6px; }
 #holo .appcard a, #holo .appcard button { height: 34px; padding: 0 12px; font: 600 13px/34px var(--f); text-align: center; text-decoration: none; color: #021018; background: #8ee9fb; border: 0; cursor: pointer; white-space: nowrap; }
 #holo .appcard .ghost2 { background: transparent; color: var(--cy); border: 1px solid var(--cy2); }
+
+/* ---------- the vision ride ---------- */
+.vskip { position: fixed; top: calc(14px + var(--safe-t)); right: 18px; z-index: 14; color: #fff; }
+#vision-end { position: fixed; left: 50%; bottom: calc(28px + var(--safe-b)); transform: translate(-50%, 20px); z-index: 14; width: min(560px, calc(100% - 28px)); text-align: center; opacity: 0; transition: opacity 1.4s var(--ease), transform 1.4s var(--ease); text-shadow: 0 2px 20px rgba(0,0,0,.5); }
+#vision-end.on { opacity: 1; transform: translate(-50%, 0); }
+#vision-end h2 { margin: 0 0 10px; font-size: clamp(26px, 6.5vw, 40px); font-weight: 600; letter-spacing: -0.02em; line-height: 1.1; }
+#vision-end .t { margin: 0 0 18px; font-size: 17px; color: rgba(255,255,255,.88); }
+#vision-end .row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+#vision-end .hgo.ghost { background: rgba(0,0,0,.25); color: #fff; border-color: rgba(255,255,255,.6); box-shadow: none; clip-path: none; }

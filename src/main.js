@@ -9,6 +9,7 @@ import { makePost } from './post.js';
 import { makeStorm } from './storm.js';
 import { makeRain } from './rain.js';
 import { makeHub, OPTIONS } from './hub.js';
+import { makeVision } from './vision.js';
 import { FontLoader } from 'three/examples/jsm/loaders/FontLoader.js';
 import * as sfx from './audio.js';
 
@@ -226,6 +227,8 @@ async function start() {
   // ---------- post ----------
   let post = tier.post ? makePost(renderer, scene, camera, tier) : null;
   const hub = makeHub(renderer, tier, font);
+  let vision = null; // built the first time someone asks to see it
+  let visionOn = false, visionEnded = false, nextWhoosh = 0;
 
   // ---------- atmosphere by height: dawn mist, inside the cloud, into the light ----------
   const K = [
@@ -690,6 +693,15 @@ async function start() {
     if (!hubOn || trans.k >= 0 || holoOpen) return;
     const o = OPTIONS[i];
     sfx.tick(1, true);
+    if (o.id === 'vision') {
+      // walk into the word: its light grows until there's nothing but white
+      if (!vision) { vision = makeVision(renderer, tier, font); vision.resize(hubDpr); }
+      trans.k = 0; trans.kind = 'vision'; trans.dur = 4.2;
+      hubbar.classList.add('off');
+      $('cta').hidden = true;
+      sfx.whoosh(4.0, 0.35, true);
+      return;
+    }
     if (o.id === 'stairs') {
       // dive through the panel into a white light, wake at the foot of the stairs
       trans.k = 0; trans.kind = 'in'; trans.dur = 1.5;
@@ -789,6 +801,32 @@ async function start() {
       setTimeout(() => openOption(OPTIONS.findIndex((o) => o.id === 'stairs')), 300);
     } else { releaseCap(); uT = L.u; lastInput = tNow; }
   }
+  // the vision ride: a glass elevator up through the city of the future
+  function startVision() {
+    hubOn = false;
+    hub.setWalk(0);
+    hubbar.hidden = true;
+    visionOn = true;
+    visionEnded = false;
+    mode = 'vision';
+    vision.reset();
+    nextWhoosh = 3;
+    $('cta').hidden = true;
+    $('vision-skip').hidden = false;
+    hud.classList.add('inhub');
+  }
+  function endVision() {
+    visionOn = false;
+    $('vision-skip').hidden = true;
+    $('vision-end').classList.remove('on');
+    setTimeout(() => { if (!visionOn) $('vision-end').hidden = true; }, 600);
+    $('cta').hidden = false;
+    trans.k = 0; trans.kind = 'out'; trans.dur = 1.0;
+    mode = 'jump';
+  }
+  $('vision-skip').addEventListener('click', endVision);
+  $('vision-back').addEventListener('click', endVision);
+  $('vision-quote').addEventListener('click', () => { endVision(); setTimeout(() => openHolo('quote'), 900); });
   // back to the room from the stairs
   $('menu').addEventListener('click', () => {
     if (mode === 'room') closeRoom();
@@ -802,10 +840,12 @@ async function start() {
   // swipe the ring round, tap a panel
   const hp = { down: false, x: 0, y: 0, lx: 0, moved: 0, id: null };
   stage.addEventListener('pointerdown', (e) => {
+    if (visionOn) { hp.down = true; hp.id = e.pointerId; hp.x = hp.lx = e.clientX; hp.y = e.clientY; hp.moved = 0; return; }
     if (!hubOn || trans.k >= 0 || holoOpen) return;
     hp.down = true; hp.id = e.pointerId; hp.x = hp.lx = e.clientX; hp.y = e.clientY; hp.moved = 0;
   });
   addEventListener('pointermove', (e) => {
+    if (visionOn && hp.down && e.pointerId === hp.id) { vision.drag(e.clientX - hp.lx); hp.lx = e.clientX; return; }
     if (!hubOn) return;
     if (e.pointerType === 'mouse') hub.pointer((e.clientX / innerWidth - 0.5) * 2, (e.clientY / innerHeight - 0.5) * 2);
     if (!hp.down || e.pointerId !== hp.id) return;
@@ -817,6 +857,7 @@ async function start() {
   const hubUp = (e, cancel) => {
     if (!hp.down || e.pointerId !== hp.id) return;
     hp.down = false;
+    if (visionOn) return;
     if (!hubOn) return;
     if (!cancel && hp.moved <= 8) {
       const hit = hub.pick(e.clientX, e.clientY);
@@ -850,7 +891,13 @@ async function start() {
     trans.k += dt / trans.dur;
     const k = trans.k;
     const flash = $('flash');
-    if (trans.kind === 'in') {
+    if (trans.kind === 'vision') {
+      hub.setWalk(Math.min(1, k / 0.8));
+      const w = clamp((k - 0.35) / 0.45, 0, 1);
+      flash.style.opacity = String(k < 0.8 ? w * w * w : Math.max(0, 1 - (k - 0.85) / 0.15 * 0.0));
+      if (prev < 0.8 && k >= 0.8) startVision();
+      if (k >= 0.8) flash.style.opacity = String(Math.max(0, 1 - (k - 0.8) / 0.2));
+    } else if (trans.kind === 'in') {
       hub.setZoom(Math.min(1, k / 0.7));
       flash.style.opacity = String(Math.max(0, Math.min(1, (k - 0.45) / 0.25)) * (k < 0.7 ? 1 : Math.max(0, 1 - (k - 0.7) / 0.3)));
       if (prev < 0.7 && k >= 0.7) begin();
@@ -867,6 +914,7 @@ async function start() {
   $('enter-quiet').addEventListener('click', () => enterRoom(false));
   if (qs.get('shot')) { enterRoom(false); begin(); introK = 1; }
   else if (qs.get('hub')) enterRoom(false);
+  if (qs.get('vision')) { enterRoom(false); if (!vision) { vision = makeVision(renderer, tier, font); vision.resize(hubDpr); } startVision(); const vt = parseFloat(qs.get('vision')); if (vt > 1) vision.update(vt); }
 
   // ---------- camera ----------
   const S = {};
@@ -1028,6 +1076,7 @@ async function start() {
     if (post) post.setSize(innerWidth, innerHeight);
     if (post) post.rays.uniforms.uAspect.value = camera.aspect;
     if (hubOn) hub.resize(hubDpr);
+    if (vision) vision.resize(hubDpr);
   }
   addEventListener('resize', resize);
   resize();
@@ -1056,6 +1105,20 @@ async function start() {
     tNow += dt;
     const t = tNow;
     transStep(dt);
+    if (visionOn || (trans.k >= 0 && trans.kind === 'out' && mode === 'jump' && vision && !hubOn && dock.hidden)) {
+      if (visionOn) {
+        const k = vision.update(dt);
+        if (tNow > nextWhoosh && k > 0.15 && k < 0.85) { sfx.whoosh(0.9 + Math.random() * 0.8, 0.12 + Math.random() * 0.12, Math.random() < 0.5); nextWhoosh = tNow + 1.5 + Math.random() * 2.5; }
+        if (k >= 1 && !visionEnded) {
+          visionEnded = true;
+          sfx.chime(76); setTimeout(() => sfx.chime(83), 300);
+          $('vision-end').hidden = false;
+          requestAnimationFrame(() => $('vision-end').classList.add('on'));
+        }
+      }
+      vision.render(t);
+      return;
+    }
     if (hubOn) {
       hub.update(dt, t);
       setHubBar();

@@ -21,6 +21,7 @@ export const OPTIONS = [
   { id: 'about', name: 'About', line: 'What vaib is', icon: 'about' },
   { id: 'build', name: 'Build with us', line: 'Tell us your idea', icon: 'spark' },
   { id: 'contact', name: 'Contact', line: 'Talk to us', icon: 'mail' },
+  { id: 'vision', name: 'Our vision', line: 'Step into the future we build', icon: 'eye' },
 ];
 
 function cardTexture(o, i, n) {
@@ -57,6 +58,7 @@ function cardTexture(o, i, n) {
   if (o.icon === 'stairs') { g.moveTo(-34, 34); g.lineTo(-14, 34); g.lineTo(-14, 14); g.lineTo(6, 14); g.lineTo(6, -6); g.lineTo(26, -6); g.lineTo(26, -26); g.lineTo(40, -26); }
   else if (o.icon === 'about') { g.arc(0, 0, 36, 0, Math.PI * 2); g.moveTo(0, -2); g.lineTo(0, 18); g.moveTo(0, -16); g.lineTo(0, -14); }
   else if (o.icon === 'spark') { for (let a = 0; a < 4; a++) { const r = a * Math.PI / 2; g.moveTo(Math.cos(r) * 8, Math.sin(r) * 8); g.lineTo(Math.cos(r) * 38, Math.sin(r) * 38); } g.moveTo(22, -22); g.lineTo(14, -14); g.moveTo(-22, 22); g.lineTo(-14, 14); }
+  else if (o.icon === 'eye') { g.moveTo(-40, 0); g.quadraticCurveTo(0, -36, 40, 0); g.quadraticCurveTo(0, 36, -40, 0); g.moveTo(14, 0); g.arc(0, 0, 14, 0, Math.PI * 2); }
   else { g.rect(-36, -24, 72, 48); g.moveTo(-36, -24); g.lineTo(0, 6); g.lineTo(36, -24); }
   g.stroke();
   g.restore();
@@ -325,6 +327,7 @@ export function makeHub(renderer, tier, font) {
   const aim = new THREE.Vector3(0, 1.8, 0);
   const pointer = { x: 0, y: 0, tx: 0, ty: 0 };
   let zoom = 0; // the dive towards a card when it's opened
+  let walk = 0; // the walk into the word, for the vision
   function frame() {
     camera.aspect = innerWidth / innerHeight;
     camera.fov = camera.aspect < 0.8 ? 58 : 48;
@@ -337,6 +340,7 @@ export function makeHub(renderer, tier, font) {
   frame();
 
   const raycaster = new THREE.Raycaster();
+  const tmpW = new THREE.Vector3(), tmpA = new THREE.Vector3();
   const v2 = new THREE.Vector2();
   function pick(clientX, clientY) {
     v2.set((clientX / innerWidth) * 2 - 1, -(clientY / innerHeight) * 2 + 1);
@@ -365,6 +369,7 @@ export function makeHub(renderer, tier, font) {
     pick,
     burst() { state.burst = 0; },
     setZoom(z) { zoom = z; },
+    setWalk(w) { walk = w; },
     powerUp() { t0.v = 0; },
     resize(dpr) {
       frame();
@@ -381,7 +386,8 @@ export function makeHub(renderer, tier, font) {
       letters.forEach((m, i) => { m.visible = p > 0.35 + i * 0.22 || Math.sin(p * 61 + i) > 0.7; });
       scanU.uScan.value = WORD_Y - 0.6 + ((t * 0.45) % 3.2);
       state.burst += dt;
-      scanU.uBurst.value = Math.exp(-state.burst * 3.0);
+      scanU.uBurst.value = Math.max(Math.exp(-state.burst * 3.0), walk * walk * 3.0);
+      if (bloom) bloom.strength = (tier.level === 'high' ? 0.8 : 0.7) + walk * walk * 2.5;
       floorMat.uniforms.uBurstT.value = state.burst;
       floorMat.uniforms.uT.value = t;
       beamMat.uniforms.uT.value = t;
@@ -417,6 +423,14 @@ export function makeHub(renderer, tier, font) {
         camBase.z * (1 - zk * 0.62),
       );
       aim.set(0, (camera.aspect < 0.8 ? 1.3 : 1.4) - zk * 0.4, 0);
+      if (walk > 0) {
+        // walk straight at the word until its light fills everything
+        const wk = walk * walk * (3 - 2 * walk);
+        camera.position.lerp(tmpW.set(0, WORD_Y + 0.55, 0.9), wk);
+        aim.lerp(tmpA.set(0, WORD_Y + 0.55, -2), wk);
+        halo.material.opacity += wk * 0.8;
+        key.intensity += wk * 120;
+      }
       camera.lookAt(aim);
     },
     pointer(x, y) { pointer.tx = x; pointer.ty = y; },
