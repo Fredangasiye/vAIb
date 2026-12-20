@@ -501,8 +501,8 @@ async function start() {
     const tryA = $('room-try');
     tryA.textContent = a.tryLabel;
     if (a.url) { tryA.href = a.url; tryA.target = '_blank'; }
-    else { tryA.href = mailto(`vaib: ${a.name} demo`, `Hi Fred,\n\nI'd like to see a demo of ${a.name}.\n\n`); tryA.removeAttribute('target'); }
-    $('room-talk').href = mailto(`vaib: ${a.name}`, `Hi Fred,\n\nI found ${a.name} on the stairway and want to talk about it.\n\n`);
+    else { tryA.href = mailto(`vaib: ${a.name} demo`, `Hi vaib,\n\nI'd like to see a demo of ${a.name}.\n\n`); tryA.removeAttribute('target'); }
+    $('room-talk').href = mailto(`vaib: ${a.name}`, `Hi vaib,\n\nI found ${a.name} on the stairway and want to talk about it.\n\n`);
     $('room-note').textContent = a.note || '';
     mode = 'room';
     $('room').hidden = false;
@@ -537,7 +537,7 @@ async function start() {
   $('finale-form').addEventListener('submit', (e) => {
     e.preventDefault();
     const f = new FormData(e.target);
-    const body = `Hi Fred,\n\n${f.get('what')}\n\n${f.get('name') || ''}`;
+    const body = `Hi vaib,\n\n${f.get('what')}\n\n${f.get('name') || ''}`;
     location.href = mailto('vaib: build this for me', body);
   });
   $('finale-again').addEventListener('click', () => {
@@ -619,7 +619,7 @@ async function start() {
     setTimeout(() => { $('intro').hidden = true; }, 1300);
     showHub(true);
   }
-  const hubDpr = Math.min(window.devicePixelRatio || 1, tier.level === 'low' ? 1.5 : 2.5);
+  const hubDpr = Math.min(window.devicePixelRatio || 1, tier.level === 'low' ? 1.5 : 2);
   function hiRes(on) {
     renderer.setPixelRatio(on ? hubDpr : tier.dpr);
     renderer.setSize(innerWidth, innerHeight);
@@ -690,23 +690,23 @@ async function start() {
     if (id === 'about') {
       $('holo-over').textContent = 'About';
       $('holo-title').textContent = 'vaib';
-      body.innerHTML = `<p class="t">vaib is where Fred builds AI apps that do real work. Five of them are on the stairway, each one waiting on its own landing.</p>
+      body.innerHTML = `<p class="t">vaib is where we build AI apps that do real work. Five of them are on the stairway, each one waiting on its own landing.</p>
         <ul class="apps">${appList()}</ul>
         <div class="row"><button class="hgo" type="button" data-go="stairs">Climb to them</button><button class="hgo ghost" type="button" data-go="build">Ask for one</button></div>`;
     } else if (id === 'contact') {
       $('holo-over').textContent = 'Contact';
-      $('holo-title').textContent = 'Talk to Fred';
+      $('holo-title').textContent = 'Talk to us';
       body.innerHTML = `<a class="mail" href="${mailto('vaib: hello')}">Fred@vaib.co.za</a>
         <form id="holo-form"><label class="sr" for="hf-name">Your name</label><input id="hf-name" autocomplete="name" placeholder="Your name" />
         <label class="sr" for="hf-msg">Message</label><textarea id="hf-msg" rows="4" required placeholder="What's on your mind?"></textarea>
-        <div class="row"><button class="hgo" type="submit">Send to Fred</button></div></form>
+        <div class="row"><button class="hgo" type="submit">Send to us</button></div></form>
         <p class="note">This opens your email app with your note to Fred@vaib.co.za.</p>`;
     } else {
-      $('holo-over').textContent = 'Build with me';
-      $('holo-title').textContent = 'What should I build for you?';
+      $('holo-over').textContent = 'Build with us';
+      $('holo-title').textContent = 'What should we build for you?';
       body.innerHTML = `<form id="holo-form"><label class="sr" for="hf-msg">Your idea</label><textarea id="hf-msg" rows="4" required placeholder="A bot that answers my customers on WhatsApp…"></textarea>
         <label class="sr" for="hf-name">Your name</label><input id="hf-name" autocomplete="name" placeholder="Your name" />
-        <div class="row"><button class="hgo" type="submit">Send to Fred</button></div></form>
+        <div class="row"><button class="hgo" type="submit">Send to us</button></div></form>
         <p class="note">This opens your email app with your note to Fred@vaib.co.za.</p>`;
     }
     const form = $('holo-form');
@@ -714,7 +714,7 @@ async function start() {
       e.preventDefault();
       const name = $('hf-name').value.trim(), msg = $('hf-msg').value.trim();
       const subj = id === 'build' ? 'vaib: build this for me' : 'vaib: hello';
-      location.href = mailto(subj, `Hi Fred,\n\n${msg}\n\n${name}`);
+      location.href = mailto(subj, `Hi vaib,\n\n${msg}\n\n${name}`);
     });
     body.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => {
       closeHolo();

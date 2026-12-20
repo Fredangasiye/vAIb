@@ -17,10 +17,10 @@ const CYAN = new THREE.Color('#38e1ff');
 const ICE = new THREE.Color('#dff6ff');
 
 export const OPTIONS = [
-  { id: 'stairs', name: 'The Stairway', line: "Climb to Fred's five apps", icon: 'stairs' },
+  { id: 'stairs', name: 'The Stairway', line: 'Climb to our five apps', icon: 'stairs' },
   { id: 'about', name: 'About', line: 'What vaib is', icon: 'about' },
-  { id: 'build', name: 'Build with me', line: 'Tell Fred your idea', icon: 'spark' },
-  { id: 'contact', name: 'Contact', line: 'Talk to Fred', icon: 'mail' },
+  { id: 'build', name: 'Build with us', line: 'Tell us your idea', icon: 'spark' },
+  { id: 'contact', name: 'Contact', line: 'Talk to us', icon: 'mail' },
 ];
 
 function cardTexture(o, i, n) {
@@ -121,7 +121,7 @@ export function makeHub(renderer, tier, font) {
         .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.0)).xyz;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp; uniform float uScan, uPower, uBurst;')
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-          float band = exp(-pow((vWp.y - uScan) * 5.0, 2.0));
+          float bd = (vWp.y - uScan) * 5.0; float band = exp(-bd * bd);
           float lines = 0.9 + 0.1 * sin(vWp.y * 120.0);
           totalEmissiveRadiance *= uPower * lines * (0.85 + band * 1.6 + uBurst * 1.5);`);
     };
@@ -183,8 +183,8 @@ export function makeHub(renderer, tier, font) {
     vertexShader: `varying vec2 vUv; varying vec3 vN; varying vec3 vV; void main(){ vUv = uv; vec4 w = modelViewMatrix * vec4(position,1.0); vN = normalize(normalMatrix * normal); vV = normalize(-w.xyz); gl_Position = projectionMatrix * w; }`,
     fragmentShader: `uniform float uT, uPower; varying vec2 vUv; varying vec3 vN; varying vec3 vV;
       void main(){
-        float edge = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.0);
-        float h = pow(1.0 - vUv.y, 1.6);
+        float e1 = clamp(1.0 - abs(dot(normalize(vN), normalize(vV))), 0.0, 1.0); float edge = e1 * e1;
+        float h = pow(clamp(1.0 - vUv.y, 0.0, 1.0), 1.6);
         float streak = 0.6 + 0.4 * sin(vUv.x * 60.0 + uT * 0.8) * sin(vUv.x * 23.0 - uT * 0.5);
         gl_FragColor = vec4(vec3(0.25, 0.8, 1.0) * edge * h * streak * 0.5 * uPower, 1.0);
       }`,
@@ -208,7 +208,7 @@ export function makeHub(renderer, tier, font) {
         float pulse = exp(-d * d * 3.0) * (1.0 - smoothstep(4.0, 30.0, r));
         float b = r - uBurstT * 9.0;
         float burst = exp(-b * b * 1.5) * exp(-uBurstT * 1.2);
-        float circ = exp(-pow((r - 2.45) * 30.0, 2.0)) + exp(-pow((r - 2.8) * 40.0, 2.0)) * 0.6;
+        float c1 = (r - 2.45) * 30.0, c2 = (r - 2.8) * 40.0; float circ = exp(-c1 * c1) + exp(-c2 * c2) * 0.6;
         float spin = step(0.5, fract(atan(vW.z, vW.x) * 6.0 / 3.14159 + uT * 0.05));
         vec3 col = vec3(0.012, 0.022, 0.035);
         vec3 line = vec3(0.2, 0.82, 1.0);
@@ -265,8 +265,8 @@ export function makeHub(renderer, tier, font) {
     vertexShader: `attribute float seed; uniform float uT, uPx; varying float vA;
       void main(){ vec3 p = position; p.y = mod(p.y + uT * (0.15 + seed * 0.3), 8.0); p.x += sin(uT * 0.3 + seed * 20.0) * 0.3;
         vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv;
-        gl_PointSize = (2.0 + seed * 3.0) * uPx * (6.0 / -mv.z); vA = smoothstep(0.0, 1.0, p.y) * smoothstep(8.0, 6.0, p.y) * (0.4 + 0.6 * fract(seed * 7.3)); }`,
-    fragmentShader: `uniform float uPower; varying float vA; void main(){ float d = length(gl_PointCoord - 0.5); gl_FragColor = vec4(vec3(0.5, 0.9, 1.0) * smoothstep(0.5, 0.0, d) * vA * uPower, 1.0); }`,
+        gl_PointSize = (2.0 + seed * 3.0) * uPx * (6.0 / -mv.z); vA = smoothstep(0.0, 1.0, p.y) * (1.0 - smoothstep(6.0, 8.0, p.y)) * (0.4 + 0.6 * fract(seed * 7.3)); }`,
+    fragmentShader: `uniform float uPower; varying float vA; void main(){ float d = length(gl_PointCoord - 0.5); gl_FragColor = vec4(vec3(0.5, 0.9, 1.0) * (1.0 - smoothstep(0.0, 0.5, d)) * vA * uPower, 1.0); }`,
   });
   scene.add(new THREE.Points(pGeo, pMat));
 
@@ -286,7 +286,7 @@ export function makeHub(renderer, tier, font) {
           uv.x += glitch * (hash(floor(uv.y * 30.0) + uT) - 0.5) * 0.04;
           vec4 c = texture2D(uTex, uv);
           float scan = 0.82 + 0.18 * sin(vUv.y * 300.0 - uT * 6.0);
-          float sweep = exp(-pow((vUv.y - fract(uT * 0.35 + uSeed)) * 10.0, 2.0)) * 0.6;
+          float sw = (vUv.y - fract(uT * 0.35 + uSeed)) * 10.0; float sweep = exp(-sw * sw) * 0.6;
           float a = c.a * (0.38 + 0.62 * uFocus);
           vec3 col = c.rgb * scan * (1.0 + sweep * uFocus) * a;
           // unfold from the middle line when it appears

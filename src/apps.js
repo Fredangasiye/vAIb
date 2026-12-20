@@ -37,7 +37,7 @@ export const APPS = {
     feats: ['Ready-made FSU types', 'Custom designs from a description or a photo', 'Runs in-house, light on AI costs'],
     url: null,
     tryLabel: 'Ask for a demo',
-    note: 'FSU Studio runs in-house, so the demo is shown by Fred.',
+    note: 'FSU Studio runs in-house, so we give the demo ourselves.',
   },
   lobola: {
     no: '04',
