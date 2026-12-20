@@ -1,0 +1,30 @@
+# An ancient bronze compass on a stone plinth, turning slowly. Z up, metres.
+s = 90 * t          # 360 degrees over 4 seconds
+tilt = 72           # the compass stands tipped back toward the viewer
+cz = 1.24           # centre height of the compass
+_place = 0
+
+
+# --- the compass, built lying flat, then stood up and turned ---
+bezel = torus(0.52, 0.055, segs=128, rings=32) | rot(tilt, 0, 0) | move(0, 0, cz) | rot(0, 0, s) | mat("aged_brass", color="#5e3d1f", metallic=1, roughness=0.45, wear=0.7, dirt=0.9, rough_var=0.6, edge="#c99052")
+backplate = cyl(0.5, 0.06, segs=128) | bevel(rim, 0.01, segs=3) | rot(tilt, 0, 0) | move(0, 0, cz) | rot(0, 0, s) | mat("aged_brass", color="#5e3d1f", metallic=1, roughness=0.45, wear=0.7, dirt=0.9, rough_var=0.6, edge="#c99052")
+dial = cyl(0.475, 0.02, segs=128, z0=0.03) | rot(tilt, 0, 0) | move(0, 0, cz) | rot(0, 0, s) | mat("patina", color="#3e7564", color2="#5a3b1e", shader="noise", scale=9, metallic=0.5, roughness=0.62, dirt=0.6, wear=0.3)
+ticks = box(0.012, 0.055, 0.012, z0=0.05) | radial(60, r=0.42) | rot(tilt, 0, 0) | move(0, 0, cz) | rot(0, 0, s) | mat("old_gold", metallic=1, roughness=0.22, wear=0.35, dirt=0.3)
+ring2 = torus(0.36, 0.008, segs=128, rings=12) | move(0, 0, 0.055) | rot(tilt, 0, 0) | move(0, 0, cz) | rot(0, 0, s) | mat("old_gold", metallic=1, roughness=0.22, wear=0.35, dirt=0.3)
+rays = extrude2d([(0, 0.34), (0.03, 0.06), (0, 0.02), (-0.03, 0.06)], 0.05, 0.065) | radial(8, r=0) | rot(tilt, 0, 0) | move(0, 0, cz) | rot(0, 0, s) | mat("dull_brass", color="#9a7a3e", metallic=1, roughness=0.4, wear=0.6, dirt=0.7)
+needle = extrude2d([(0, 0.44), (0.055, 0), (0, -0.32), (-0.055, 0)], 0.07, 0.095) | bevel(all, 0.006, segs=2) | rot(0, 0, 18 + 6 * sin(t * 180)) | rot(tilt, 0, 0) | move(0, 0, cz) | rot(0, 0, s) | mat("old_gold", metallic=1, roughness=0.22, wear=0.35, dirt=0.3)
+hub = sphere(0.045, segs=48, rings=24) | move(0, 0, 0.095) | rot(tilt, 0, 0) | move(0, 0, cz) | rot(0, 0, s) | mat("ruby", color="#a0101a", transmission=0.85, ior=1.76, roughness=0.05)
+points = cone(0.05, 0, 0.14, segs=32) | rot(-90, 0, 0) | move(0, 0.62, 0) | radial(4, r=0) | rot(tilt, 0, 0) | move(0, 0, cz) | rot(0, 0, s) | mat("aged_brass", color="#5e3d1f", metallic=1, roughness=0.45, wear=0.7, dirt=0.9, rough_var=0.6, edge="#c99052")
+
+# --- the stand and the plinth ---
+stem = cyl(0.03, 0.16, z0=0.52, segs=48) | move(0, -0.19, 0) | rot(0, 0, s) | mat("aged_brass", color="#5e3d1f", metallic=1, roughness=0.45, wear=0.7, dirt=0.9, rough_var=0.6, edge="#c99052")
+collar = cyl(0.11, 0.04, z0=0.5, segs=64) | bevel(rim, 0.01, segs=3) | move(0, -0.19, 0) | rot(0, 0, s) | mat("aged_brass", color="#5e3d1f", metallic=1, roughness=0.45, wear=0.7, dirt=0.9, rough_var=0.6, edge="#c99052")
+plinth = cyl(0.3, 0.5, z0=0, segs=96) | bevel(rim, 0.03, segs=4) | rot(0, 0, s) | mat("old_stone", color="#a59c8c", color2="#77705f", shader="noise", scale=7, roughness=0.85, dirt=0.7, wear=0.6, bump=2)
+
+world(top="#07080c", horizon="#2e241a", bottom="#050506", strength=0.45, fog=0.04, fog_color="#3a2e22")
+ground(color="#1b1916", roughness=0.7)
+light("area", at=(-2.2, -2.6, 2.8), look=(0, 0, 1.0), power=700, size=1.4, color="#ffe2b8")
+light("area", at=(2.4, 1.8, 2.2), look=(0, 0, 1.1), power=420, size=1.0, color="#9fc8ff")
+light("spot", at=(0, -0.5, 4.2), look=(0, 0, 1.0), power=260, angle=28, color="#fff1d6")
+camera((0, -3.9, 1.5), (0, 0, 0.92), fov=32, aperture=0.02, focus=3.9)
+render(size=(720, 720), spp=32, frames=96, fps=24, tonemap="agx", lens=0.4, round=0.004)

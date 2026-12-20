@@ -504,6 +504,9 @@ async function start() {
     else { tryA.href = mailto(`vaib: ${a.name} demo`, `Hi vaib,\n\nI'd like to see a demo of ${a.name}.\n\n`); tryA.removeAttribute('target'); }
     $('room-talk').href = mailto(`vaib: ${a.name}`, `Hi vaib,\n\nI found ${a.name} on the stairway and want to talk about it.\n\n`);
     $('room-note').textContent = a.note || '';
+    const clip = $('room-clip');
+    if (a.clip) { clip.src = a.clip; clip.hidden = false; const pr = clip.play(); if (pr && pr.catch) pr.catch(() => {}); }
+    else { clip.pause(); clip.removeAttribute('src'); clip.hidden = true; }
     mode = 'room';
     $('room').hidden = false;
     requestAnimationFrame(() => $('room').classList.add('on'));
@@ -511,6 +514,7 @@ async function start() {
   }
   function closeRoom() {
     $('room').classList.remove('on');
+    $('room-clip').pause();
     setTimeout(() => { $('room').hidden = true; }, 500);
     mode = 'walk';
   }

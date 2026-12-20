@@ -178,3 +178,5 @@ body.at-top #dock { opacity: 0; pointer-events: none; }
   .hgo { min-width: 180px; }
 }
 #holo .hgo.ghost { clip-path: none; }
+
+.room-clip { display: block; width: min(320px, 70%); aspect-ratio: 1; margin: 0 auto 18px; border-radius: 18px; object-fit: cover; background: #0b0a09; box-shadow: 0 20px 60px rgba(0,0,0,.45); }

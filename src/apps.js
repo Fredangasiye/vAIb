@@ -5,6 +5,7 @@ export const APPS = {
   career: {
     no: '01',
     name: 'Career Compass',
+    clip: '/media/compass-spin.mp4',
     kind: 'Education · Non-profit',
     tagline: 'Careers for the age of AI.',
     line: 'Careers for the age of AI',

@@ -1,0 +1,20 @@
+# An ancient bronze compass on a stone plinth, turning slowly. Z up, metres.
+s = 90 * t          # 360 degrees over 4 seconds
+tilt = 72           # the compass stands tipped back toward the viewer
+cz = 1.24           # centre height of the compass
+_place = 0
+
+
+# --- the compass, built lying flat, then stood up and turned ---
+bezel = torus(0.52, 0.055, segs=128, rings=32) | mat("aged_brass", color="#5e3d1f", metallic=1, roughness=0.45, wear=0.7, dirt=0.9, rough_var=0.6, edge="#c99052")
+backplate = cyl(0.5, 0.06, segs=128) | bevel(rim, 0.01, segs=3) | mat("aged_brass", color="#5e3d1f", metallic=1, roughness=0.45, wear=0.7, dirt=0.9, rough_var=0.6, edge="#c99052")
+dial = cyl(0.475, 0.02, segs=128, z0=0.03) | mat("patina", color="#3e7564", color2="#5a3b1e", shader="noise", scale=9, metallic=0.5, roughness=0.62, dirt=0.6, wear=0.3)
+ticks = box(0.012, 0.055, 0.012, z0=0.05) | radial(60, r=0.42) | mat("old_gold", metallic=1, roughness=0.22, wear=0.35, dirt=0.3)
+ring2 = torus(0.36, 0.008, segs=128, rings=12) | move(0, 0, 0.055) | mat("old_gold", metallic=1, roughness=0.22, wear=0.35, dirt=0.3)
+rays = extrude2d([(0, 0.34), (0.03, 0.06), (0, 0.02), (-0.03, 0.06)], 0.05, 0.065) | radial(8, r=0) | mat("dull_brass", color="#9a7a3e", metallic=1, roughness=0.4, wear=0.6, dirt=0.7)
+needle = extrude2d([(0, 0.44), (0.055, 0), (0, -0.32), (-0.055, 0)], 0.07, 0.095) | bevel(all, 0.006, segs=2) | mat("old_gold", metallic=1, roughness=0.22, wear=0.35, dirt=0.3)
+hub = sphere(0.045, segs=48, rings=24) | move(0, 0, 0.095) | mat("ruby", color="#a0101a", transmission=0.85, ior=1.76, roughness=0.05)
+points = cone(0.05, 0, 0.14, segs=32) | rot(-90, 0, 0) | move(0, 0.62, 0) | radial(4, r=0) | mat("aged_brass", color="#5e3d1f", metallic=1, roughness=0.45, wear=0.7, dirt=0.9, rough_var=0.6, edge="#c99052")
+
+# --- the stand and the plinth ---
+

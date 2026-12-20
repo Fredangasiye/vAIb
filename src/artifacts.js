@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { MarchingCubes } from 'three/examples/jsm/objects/MarchingCubes.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 // The five finds. Each is a small real object that hovers over its plinth.
 const M = {
@@ -159,13 +160,47 @@ export function compass() {
   body.rotation.x = 1.0; // tipped up to face you
   holder.add(glowSprite('255,206,140', 1.8, 0.3));
   let nv = 0, na = 2.5;
+  // the finer compass modelled in Bob (bob/compass_model.pipe) replaces this one once it has loaded
+  let spin = needle;
+  new GLTFLoader().load('/models/compass.glb', (g) => {
+    const greenPatina = canvasTex(512, 512, (c, w, h) => {
+      c.drawImage(patinaTex().image, 0, 0, w, h);
+      c.globalCompositeOperation = 'color';
+      c.fillStyle = 'rgba(125,175,152,0.55)';
+      c.fillRect(0, 0, w, h);
+    });
+    const mats = {
+      aged_brass: bronze,
+      patina: new THREE.MeshStandardMaterial({ map: greenPatina, metalness: 0.55, roughness: 0.6 }),
+      old_gold: OLD.gold(),
+      dull_brass: new THREE.MeshStandardMaterial({ color: '#b08a45', metalness: 1, roughness: 0.42 }),
+      ruby: new THREE.MeshPhysicalMaterial({ color: '#b0101c', roughness: 0.08, metalness: 0, clearcoat: 1, emissive: '#3a0004', emissiveIntensity: 0.6 }),
+    };
+    const model = g.scene;
+    let gotNeedle = null;
+    model.traverse((o) => {
+      if (!o.isMesh) return;
+      // the model has no texture coordinates: lay the patina on from above
+      const pos = o.geometry.attributes.position;
+      const uv = new Float32Array(pos.count * 2);
+      for (let i = 0; i < pos.count; i++) { uv[i * 2] = pos.getX(i) * 1.4 + 0.5; uv[i * 2 + 1] = pos.getZ(i) * 1.4 + 0.5 + pos.getY(i) * 0.6; }
+      o.geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+      o.material = mats[o.material.name] || bronze;
+      o.castShadow = true;
+      if (o.name === 'needle') gotNeedle = o;
+    });
+    model.scale.setScalar(0.58);
+    body.clear();
+    body.add(model);
+    if (gotNeedle) { spin = gotNeedle; na = 0.3; }
+  });
   return {
     id: 'career', group, hit, holder,
     update(t, dt) {
       const target = Math.sin(t * 0.7) * 0.12 + Math.sin(t * 2.3) * 0.04;
       nv += ((target - na) * 9 - nv * 1.6) * dt;
       na += nv * dt;
-      needle.rotation.y = na;
+      spin.rotation.y = na;
       body.rotation.z = Math.sin(t * 0.5) * 0.1;
     },
     poke() { nv += 14; },
