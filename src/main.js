@@ -4,9 +4,10 @@ import { APPS, ORDER, MUSIC, mailto } from './apps.js';
 import { buildPath, buildStairs, sampleAt, RISE, W as STAIR_W } from './stairs.js';
 const W_HALF = STAIR_W / 2;
 import { makeSky, makeClouds, makeMotes, makeBirds } from './sky.js';
-import { compass, meter, fsu, cow, plane } from './artifacts.js';
+import { compass, meter, fsu, cow, plane, loadModels } from './artifacts.js';
 import { makePost } from './post.js';
 import { makeStorm } from './storm.js';
+import { makeRain } from './rain.js';
 import { makeHub, OPTIONS } from './hub.js';
 import { FontLoader } from 'three/examples/jsm/loaders/FontLoader.js';
 import * as sfx from './audio.js';
@@ -200,6 +201,7 @@ async function start() {
     height: 72, // high enough to clear the stairs rising ahead
   });
   const STORM = { k: 0, idle: 0, flash: 0, nextBolt: 3 };
+  const rainFx = makeRain(scene, tier.level === 'low' ? 700 : tier.level === 'mid' ? 1300 : 2200);
   if (qs.get('storm')) { STORM.k = 1; STORM.idle = 100; }
   const stormFog = new THREE.Color('#231c26'), stormZen = new THREE.Color('#120f18'), stormHor = new THREE.Color('#5a2b33');
   const stormLit = new THREE.Color('#5b5260'), stormShade = new THREE.Color('#1c1820'), stormSun = new THREE.Color('#9a8cc0');
@@ -484,6 +486,8 @@ async function start() {
     $('chip-no').textContent = a.no;
     $('chip-name').textContent = a.name;
     $('chip-line').textContent = a.line;
+    const live = $('chip-live');
+    if (a.url) { live.href = a.url; live.hidden = false; } else live.hidden = true;
     chip.classList.remove('away');
   }
   $('chip-go').addEventListener('click', () => chipId && openRoom(chipId));
@@ -508,6 +512,7 @@ async function start() {
     if (a.clip) { clip.src = a.clip; clip.hidden = false; const pr = clip.play(); if (pr && pr.catch) pr.catch(() => {}); }
     else { clip.pause(); clip.removeAttribute('src'); clip.hidden = true; }
     mode = 'room';
+    document.body.classList.add('in-panel');
     $('room').hidden = false;
     requestAnimationFrame(() => $('room').classList.add('on'));
     sfx.whoosh(1.0, 0.25, true);
@@ -515,6 +520,7 @@ async function start() {
   function closeRoom() {
     $('room').classList.remove('on');
     $('room-clip').pause();
+    document.body.classList.remove('in-panel');
     setTimeout(() => { $('room').hidden = true; }, 500);
     mode = 'walk';
   }
@@ -622,6 +628,8 @@ async function start() {
     $('intro').classList.add('gone');
     setTimeout(() => { $('intro').hidden = true; }, 1300);
     showHub(true);
+    $('cta').hidden = false;
+    setTimeout(loadModels, 6000); // fetch the finds while they look around the room
   }
   const hubDpr = Math.min(window.devicePixelRatio || 1, tier.level === 'low' ? 1.5 : 2);
   function hiRes(on) {
@@ -644,7 +652,9 @@ async function start() {
     requestAnimationFrame(() => hubbar.classList.add('on'));
     setHubBar(true);
     sfx.hubSound(true);
+    sfx.rain(0);
     sfx.whoosh(first ? 2.2 : 1.4, 0.28, true);
+    $('cta').classList.add('inhub');
   }
   // into the stairway
   function begin() {
@@ -654,6 +664,8 @@ async function start() {
     hubbar.classList.remove('on');
     hud.classList.remove('inhub');
     sfx.hubSound(false);
+    loadModels();
+    $('cta').classList.remove('inhub');
     dock.hidden = false;
     mode = 'walk';
     if (firstClimb) introK = 0.0001;
@@ -688,10 +700,29 @@ async function start() {
     openHolo(o.id);
   }
   const appList = () => ORDER.map((k) => APPS[k]).map((a) => `<li><small>${a.no}</small><div><b>${a.name}</b><br><span>${a.line}</span></div></li>`).join('');
+  let holoPrev = null;
   function openHolo(id) {
     holoOpen = true;
+    if (!hubOn && mode !== 'panel') { holoPrev = mode; mode = 'panel'; glide = 0; }
+    document.body.classList.add('in-panel');
     const body = $('holo-body');
-    if (id === 'about') {
+    if (id === 'apps') {
+      $('holo-over').textContent = 'Our apps';
+      $('holo-title').textContent = 'Five apps, ready to see';
+      body.innerHTML = ORDER.map((k) => { const a = APPS[k];
+        const live = a.url ? `<a href="${a.url}" target="_blank" rel="noopener">Try it live</a>` : `<a href="${mailto(`vaib: ${a.name} demo`, `Hi vaib,\n\nI'd like to see a demo of ${a.name}.\n\n`)}">${a.tryLabel}</a>`;
+        return `<div class="appcard"><b>${a.name}</b><span>${a.line}</span><div class="acts">${live}<button type="button" class="ghost2" data-see="${k}">See it</button></div></div>`; }).join('')
+        + `<div class="row"><button class="hgo" type="button" data-go="quote">Get a quote</button></div>`;
+      body.querySelectorAll('[data-see]').forEach((b) => b.addEventListener('click', () => seeApp(b.dataset.see)));
+    } else if (id === 'quote') {
+      $('holo-over').textContent = 'Get a quote';
+      $('holo-title').textContent = 'Tell us what you need';
+      body.innerHTML = `<p class="t">Describe the app or the problem, and we'll come back to you with a plan and a price.</p>
+        <form id="holo-form"><label class="sr" for="hf-msg">What you need</label><textarea id="hf-msg" rows="4" required placeholder="An app that books my clients and sends reminders…"></textarea>
+        <label class="sr" for="hf-name">Your name</label><input id="hf-name" autocomplete="name" placeholder="Your name" />
+        <div class="row"><button class="hgo" type="submit">Send for a quote</button></div></form>
+        <p class="note">This opens your email app with your request to Fred@vaib.co.za.</p>`;
+    } else if (id === 'about') {
       $('holo-over').textContent = 'About';
       $('holo-title').textContent = 'vaib';
       body.innerHTML = `<p class="t">vaib is where we build AI apps that do real work. Five of them are on the stairway, each one waiting on its own landing.</p>
@@ -717,12 +748,13 @@ async function start() {
     if (form) form.addEventListener('submit', (e) => {
       e.preventDefault();
       const name = $('hf-name').value.trim(), msg = $('hf-msg').value.trim();
-      const subj = id === 'build' ? 'vaib: build this for me' : 'vaib: hello';
+      const subj = id === 'build' ? 'vaib: build this for me' : id === 'quote' ? 'vaib: quote request' : 'vaib: hello';
       location.href = mailto(subj, `Hi vaib,\n\n${msg}\n\n${name}`);
     });
     body.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => {
       closeHolo();
       const i = OPTIONS.findIndex((o) => o.id === b.dataset.go);
+      if (i < 0) { setTimeout(() => openHolo(b.dataset.go), 250); return; }
       hub.goTo(i);
       if (b.dataset.go === 'stairs') setTimeout(() => openOption(i), 350);
       else setTimeout(() => openHolo(b.dataset.go), 250);
@@ -733,6 +765,8 @@ async function start() {
   }
   function closeHolo() {
     holoOpen = false;
+    document.body.classList.remove('in-panel');
+    if (mode === 'panel') { mode = holoPrev || 'walk'; holoPrev = null; }
     $('holo').classList.remove('on');
     hubbar.classList.remove('off');
     setTimeout(() => { if (!holoOpen) $('holo').hidden = true; }, 450);
@@ -742,6 +776,19 @@ async function start() {
   $('hub-prev').addEventListener('click', () => hub.step(-1));
   $('hub-next').addEventListener('click', () => hub.step(1));
   $('hub-go').addEventListener('click', () => openOption(hub.focus));
+  $('quote').addEventListener('click', () => { if (mode === 'room') closeRoom(); if (!holoOpen) openHolo('quote'); });
+  $('skip').addEventListener('click', () => openHolo('apps'));
+  // jump straight to one app's landing, from the room or the stairs
+  function seeApp(id) {
+    const L = path.landings.find((l) => l.id === id);
+    closeHolo();
+    if (!L) return;
+    if (hubOn) {
+      u = uT = L.u; prevU = u; releaseCap();
+      firstClimb = false;
+      setTimeout(() => openOption(OPTIONS.findIndex((o) => o.id === 'stairs')), 300);
+    } else { releaseCap(); uT = L.u; lastInput = tNow; }
+  }
   // back to the room from the stairs
   $('menu').addEventListener('click', () => {
     if (mode === 'room') closeRoom();
@@ -1100,7 +1147,9 @@ async function start() {
     if (mode === 'walk' && !arrived && st.walkK < 0.05) STORM.idle += dt; else STORM.idle = 0;
     const stormT = STORM.idle > 14 ? 1 : 0;
     STORM.k = damp(STORM.k, stormT, stormT ? 0.35 : 1.6, dt);
-    const sk = STORM.k;
+    // the foot of the stairs is dark and wet; the storm clears as you climb into the light
+    const spook = 1 - sm(0.03, 0.24, h);
+    const sk = Math.max(STORM.k, spook * 0.95);
     if (sk > 0.001) {
       scene.fog.color.lerp(stormFog, sk);
       scene.fog.density = lerp(scene.fog.density, 0.012, sk);
@@ -1119,7 +1168,7 @@ async function start() {
       STORM.nextBolt -= dt;
       if (sk > 0.5 && STORM.nextBolt <= 0) {
         STORM.flash = 1;
-        STORM.nextBolt = 2 + Math.random() * 5;
+        STORM.nextBolt = STORM.k > 0.5 ? 2 + Math.random() * 5 : 3.5 + Math.random() * 6;
         sfx.thunder(0.3 + Math.random() * 1.2, 0.25 + Math.random() * 0.35);
       }
     }
@@ -1131,6 +1180,9 @@ async function start() {
     scene.environmentIntensity = lerp(scene.environmentIntensity, 0.25, sk) + fl * 0.6;
     renderer.toneMappingExposure = lerp(renderer.toneMappingExposure, 0.9, sk);
     storm.update(sk, fl, camera, dt);
+    const rk = sm(0.35, 0.8, sk);
+    rainFx.update(rk, t, camera, fl);
+    sfx.rain(mode === 'walk' || mode === 'jump' || mode === 'room' || mode === 'panel' ? rk : 0);
     // the battle shows through the middle of the climb, faint, and gives way to the storm
     const ak = sm(0.1, 0.25, h) * (1 - sm(0.9, 0.99, h)) * (1 - sk) * (mode === 'walk' || mode === 'jump' ? 1 : 0);
     angelsFilm.mat.uniforms.uHaze.value.copy(scene.fog.color);
@@ -1138,7 +1190,7 @@ async function start() {
     angelsFilm.opts.yawOffset = camera.aspect < 1 ? -0.1 : -0.3;
     angelsFilm.update(ak * 0.85, 0, camera, dt);
 
-    const g = sfx.update(t, { wind: lerp(a.wind, 1.1, STORM.k), height: clamp(u / total, 0, 1), top: arrived }) || 0;
+    const g = sfx.update(t, { wind: lerp(a.wind, 1.1, sk), height: clamp(u / total, 0, 1), top: arrived }) || 0;
 
     if (post) {
       sunScreen.copy(camera.position).addScaledVector(sunDir, 500).project(camera);
@@ -1146,7 +1198,7 @@ async function start() {
       r.uSun.value.set((sunScreen.x + 1) / 2, (sunScreen.y + 1) / 2);
       const facing = sunScreen.z < 1 ? 1 : 0;
       r.uOn.value = damp(r.uOn.value, facing, 4, dt);
-      r.uAmt.value = a.rays * (0.85 + g * 0.15) * (1 - STORM.k * 0.85);
+      r.uAmt.value = a.rays * (0.85 + g * 0.15) * (1 - sk * 0.9);
       r.uThresh.value = lerp(1.0, 1.4, h);
       post.grade.uniforms.uLift.value.setScalar(a.lift);
       post.render(t);

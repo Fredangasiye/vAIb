@@ -11,7 +11,12 @@
 <meta property="og:title" content="vaib · The Stairway" />
 <meta property="og:description" content="Climb into the clouds. Every landing holds an AI app we built." />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23000'/%3E%3Cpath d='M14 50h12v-8h12v-8h12v-8' stroke='%23fff' stroke-width='5' fill='none'/%3E%3C/svg%3E" />
+<link rel="preload" href="/assets/inter_semibold.json" as="fetch" crossorigin />
+<link rel="preload" href="/assets/stone_c.jpg" as="image" crossorigin />
+<link rel="preload" href="/assets/cloud.webp" as="image" crossorigin />
 <link rel="stylesheet" href="/src/style.css" />
+<script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
+<script defer src="/_vercel/insights/script.js"></script>
 </head>
 <body>
 <div id="stage"></div>
@@ -21,7 +26,7 @@
   <div class="intro-mist" aria-hidden="true"></div>
   <p class="intro-over">vaib</p>
   <h1 class="intro-title">Step inside</h1>
-  <p class="intro-sub">We build AI apps. Come in and look around.</p>
+  <p class="intro-sub">We build custom AI apps for your business. Come in and look around.</p>
   <div class="intro-actions">
     <button id="enter" class="btn primary" disabled>Loading…</button>
     <button id="enter-quiet" class="link" hidden>Enter without sound</button>
@@ -56,11 +61,18 @@
       <span id="chip-no">01</span>
       <div><b id="chip-name">Career Compass</b><small id="chip-line">Careers for the age of AI</small></div>
     </div>
+    <a id="chip-live" class="btn small ghost" target="_blank" rel="noopener">Try it live</a>
     <button id="chip-go" class="btn small">Enter</button>
   </div>
   <div id="track" role="tablist" aria-label="Landings"></div>
   <p id="hint">Scroll to climb · drag to look around</p>
 </nav>
+
+<!-- Always within reach: the offer and a way to ask for a quote -->
+<div id="cta" hidden>
+  <p id="offer">We build custom AI apps for your business.</p>
+  <button id="quote" class="quote" type="button">Get a quote</button>
+</div>
 
 <!-- The room: the ways in -->
 <nav id="hubbar" hidden aria-label="Ways in">
@@ -76,7 +88,7 @@
     <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M9 5l7 7-7 7" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>
   </button>
   <button id="hub-go" class="hgo" type="button">Enter</button>
-  <p class="hub-hint">Swipe to turn · tap a panel</p>
+  <p class="hub-hint">Swipe to turn · tap a panel · <button id="skip" class="skip" type="button">Skip to the apps</button></p>
 </nav>
 
 <section id="holo" role="dialog" aria-modal="true" aria-labelledby="holo-title" hidden>

@@ -435,3 +435,21 @@ export function tick(vol = 1, deep = false) {
     }, 110);
   }
 }
+
+// Rain on stone: a soft hiss with a patter in it.
+const RN = {};
+export function rain(level) {
+  if (!ctx) return;
+  if (!RN.g) {
+    RN.g = ctx.createGain(); RN.g.gain.value = 0; RN.g.connect(master);
+    const n = ctx.createBufferSource(); n.buffer = noiseBuffer(6, 'pink'); n.loop = true;
+    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 900;
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 7000;
+    n.connect(hp).connect(lp).connect(RN.g); n.start();
+    const p = ctx.createBufferSource(); p.buffer = noiseBuffer(4, 'white'); p.loop = true; p.playbackRate.value = 0.6;
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 3200; bp.Q.value = 3;
+    const pg = ctx.createGain(); pg.gain.value = 0.4;
+    p.connect(bp).connect(pg).connect(RN.g); p.start();
+  }
+  RN.g.gain.setTargetAtTime(Math.max(0, level) * 0.22, ctx.currentTime, 0.6);
+}

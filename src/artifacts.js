@@ -54,6 +54,15 @@ function base(id) {
 // Models made with Bob (scripts in bob/): load the parts, give them texture
 // coordinates (Bob leaves none) and the site's own aged materials by name.
 const gltf = new GLTFLoader();
+// the models wait until the climb is close, so the first screen loads fast
+let modelsGo = false;
+const modelQueue = [];
+const whenModels = (fn) => (modelsGo ? fn() : modelQueue.push(fn));
+export function loadModels() {
+  if (modelsGo) return;
+  modelsGo = true;
+  modelQueue.splice(0).forEach((fn) => fn());
+}
 function boxUV(geo, k = 1.6) {
   const p = geo.attributes.position, n = geo.attributes.normal;
   const uv = new Float32Array(p.count * 2);
@@ -68,7 +77,7 @@ function boxUV(geo, k = 1.6) {
   geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
 }
 function bobParts(url, mats, done) {
-  gltf.load(url, (g) => {
+  whenModels(() => gltf.load(url, (g) => {
     const parts = {};
     g.scene.traverse((o) => {
       if (!o.isMesh || o.name.startsWith('set_')) return;
@@ -79,7 +88,7 @@ function bobParts(url, mats, done) {
     });
     Object.values(parts).forEach((o) => o.removeFromParent());
     done(parts);
-  }, undefined, () => {});
+  }, undefined, () => {}));
 }
 
 
@@ -193,7 +202,7 @@ export function compass() {
   let nv = 0, na = 2.5;
   // the finer compass modelled in Bob (bob/compass_model.pipe) replaces this one once it has loaded
   let spin = needle;
-  new GLTFLoader().load('/models/compass.glb', (g) => {
+  whenModels(() => gltf.load('/models/compass.glb', (g) => {
     const greenPatina = canvasTex(512, 512, (c, w, h) => {
       c.drawImage(patinaTex().image, 0, 0, w, h);
       c.globalCompositeOperation = 'color';
@@ -224,7 +233,7 @@ export function compass() {
     body.clear();
     body.add(model);
     if (gotNeedle) { spin = gotNeedle; na = 0.3; }
-  });
+  }));
   return {
     id: 'career', group, hit, holder,
     update(t, dt) {
