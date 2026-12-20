@@ -18,6 +18,7 @@ export const APPS = {
   mayor: {
     no: '02',
     name: 'Mayor Meter',
+    clip: '/media/scales-spin.mp4',
     kind: 'Civic tech',
     tagline: 'Is he delivering?',
     line: "Tracking Joburg's mayor, day by day",
@@ -30,6 +31,7 @@ export const APPS = {
   fsu: {
     no: '03',
     name: 'FSU Studio',
+    clip: '/media/tablet-spin.mp4',
     kind: 'Print & branding tool',
     tagline: 'Display units, designed in minutes.',
     line: 'Display units, designed in minutes',
@@ -43,6 +45,7 @@ export const APPS = {
   lobola: {
     no: '04',
     name: 'My Lobola',
+    clip: '/media/calf-spin.mp4',
     kind: 'Culture · Consumer app',
     tagline: 'Paying too many cows?',
     line: 'Paying too many cows?',
@@ -55,6 +58,7 @@ export const APPS = {
   sharp: {
     no: '05',
     name: 'SharpPost',
+    clip: '/media/scroll-spin.mp4',
     kind: 'AI marketing',
     tagline: 'Your posts, written and posted.',
     line: 'Your posts, written and posted',

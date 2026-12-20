@@ -1,0 +1,19 @@
+# Z up, metres. R = 1 renders the turning shot; R = 0 exports the parts in their own frames for the website.
+R = 1
+s = 90 * t * R
+k = 1 + (1.3 - 1) * R
+lift = 0.5 * R
+calf = sphere(0.16, segs=48, rings=24) | scale(1.6, 1, 1.0) | move(-0.02, 0, 0.32) | add(sphere(0.15, segs=48, rings=24) | scale(1.05, 1.0, 1.1) | move(0.13, 0, 0.34)) | add(sphere(0.09, segs=40, rings=20) | scale(1.5, 1, 1) | rot(0, -35, 0) | move(0.27, 0, 0.43)) | add(sphere(0.085, segs=40, rings=20) | scale(1.3, 0.85, 0.95) | move(0.36, 0, 0.48)) | add(sphere(0.062, segs=32, rings=16) | scale(1.1, 0.9, 0.85) | move(0.43, 0, 0.44)) | add(cone(0.045, 0.032, 0.28, z0=0, segs=24) | move(0.15, 0.07, 0)) | add(cyl(0.038, 0.035, z0=0, segs=24) | move(0.15, 0.07, 0)) | add(cone(0.045, 0.032, 0.28, z0=0, segs=24) | move(0.15, -0.07, 0)) | add(cyl(0.038, 0.035, z0=0, segs=24) | move(0.15, -0.07, 0)) | add(cone(0.045, 0.032, 0.28, z0=0, segs=24) | move(-0.17, 0.07, 0)) | add(cyl(0.038, 0.035, z0=0, segs=24) | move(-0.17, 0.07, 0)) | add(cone(0.045, 0.032, 0.28, z0=0, segs=24) | move(-0.17, -0.07, 0)) | add(cyl(0.038, 0.035, z0=0, segs=24) | move(-0.17, -0.07, 0)) | subsurf(1) | smooth()  | scale(k) | move(0, 0, lift) | rot(0, 0, s) | mat("calf_gold", color="#e8b04a", metallic=1, roughness=0.2, wear=0.25, dirt=0.35, rough_var=0.3)
+horns = cone(0.022, 0.004, 0.13, segs=20) | rot(-40, 0, -15) | move(0.35, 0.06, 0.54) | add(cone(0.022, 0.004, 0.13, segs=20) | rot(40, 0, 15) | move(0.35, -0.06, 0.54))  | scale(k) | move(0, 0, lift) | rot(0, 0, s) | mat("calf_gold", color="#e8b04a", metallic=1, roughness=0.2, wear=0.25, dirt=0.35, rough_var=0.3)
+ears = sphere(0.03, segs=20, rings=10) | scale(1.4, 0.5, 0.7) | rot(0, 0, 70) | move(0.33, 0.1, 0.5) | add(sphere(0.03, segs=20, rings=10) | scale(1.4, 0.5, 0.7) | rot(0, 0, -70) | move(0.33, -0.1, 0.5))  | scale(k) | move(0, 0, lift) | rot(0, 0, s) | mat("calf_gold", color="#e8b04a", metallic=1, roughness=0.2, wear=0.25, dirt=0.35, rough_var=0.3)
+tail = tube([(-0.27, 0, 0.38), (-0.31, 0, 0.3), (-0.32, 0.01, 0.17)], r=0.012) | add(sphere(0.025, segs=16, rings=8) | move(-0.32, 0.01, 0.16))  | scale(k) | move(0, 0, lift) | rot(0, 0, s) | mat("calf_gold", color="#e8b04a", metallic=1, roughness=0.2, wear=0.25, dirt=0.35, rough_var=0.3)
+eyes = sphere(0.012, segs=12, rings=6) | move(0.41, 0.055, 0.5) | add(sphere(0.012, segs=12, rings=6) | move(0.41, -0.055, 0.5))  | scale(k) | move(0, 0, lift) | rot(0, 0, s) | mat("eye_jet", color="#120c08", roughness=0.1, clearcoat=1)
+
+set_plinth = cyl(0.3, 0.5, z0=0, segs=96) | bevel(rim, 0.03, segs=4) | rot(0, 0, s) | mat("old_stone", color="#a59c8c", color2="#77705f", shader="noise", scale=7, roughness=0.85, dirt=0.7, wear=0.6, bump=2)
+world(top="#07080c", horizon="#2e241a", bottom="#050506", strength=0.45, fog=0.04, fog_color="#3a2e22")
+ground(color="#1b1916", roughness=0.7)
+light("area", at=(-2.2, -2.6, 2.8), look=(0, 0, 1.0), power=700, size=1.4, color="#ffe2b8")
+light("area", at=(2.4, 1.8, 2.2), look=(0, 0, 1.1), power=420, size=1.0, color="#9fc8ff")
+light("spot", at=(0, -0.5, 4.2), look=(0, 0, 1.0), power=260, angle=28, color="#fff1d6")
+camera((0, -3.9, 1.5), (0, 0, 0.92), fov=32, aperture=0.02, focus=3.9)
+render(size=(720, 720), spp=24, frames=96, fps=24, tonemap="agx", lens=0.4, round=0.004)

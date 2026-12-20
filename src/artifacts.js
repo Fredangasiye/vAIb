@@ -51,6 +51,37 @@ function base(id) {
   return { group, holder, hit };
 }
 
+// Models made with Bob (scripts in bob/): load the parts, give them texture
+// coordinates (Bob leaves none) and the site's own aged materials by name.
+const gltf = new GLTFLoader();
+function boxUV(geo, k = 1.6) {
+  const p = geo.attributes.position, n = geo.attributes.normal;
+  const uv = new Float32Array(p.count * 2);
+  for (let i = 0; i < p.count; i++) {
+    const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)), az = Math.abs(n.getZ(i));
+    let u, v;
+    if (ay >= ax && ay >= az) { u = p.getX(i); v = p.getZ(i); }
+    else if (ax >= az) { u = p.getZ(i); v = p.getY(i); }
+    else { u = p.getX(i); v = p.getY(i); }
+    uv[i * 2] = u * k + 0.5; uv[i * 2 + 1] = v * k + 0.5;
+  }
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+}
+function bobParts(url, mats, done) {
+  gltf.load(url, (g) => {
+    const parts = {};
+    g.scene.traverse((o) => {
+      if (!o.isMesh || o.name.startsWith('set_')) return;
+      boxUV(o.geometry);
+      o.material = mats[o.material.name] || mats.default || o.material;
+      o.castShadow = true;
+      parts[o.name] = o;
+    });
+    Object.values(parts).forEach((o) => o.removeFromParent());
+    done(parts);
+  }, undefined, () => {});
+}
+
 
 // ---------- the look of old things ----------
 // Bronze gone green in the hollows, gold worn smooth, stone, parchment.
@@ -262,6 +293,20 @@ export function meter() {
   pans[1].add(stone);
   holder.add(glowSprite('255,214,150', 1.8, 0.28));
   let v = 0, a = 0.2;
+  bobParts('/models/scales.glb', {
+    aged_brass: bronze, old_gold: gold,
+    scroll_paper: scrollM.material, glow_stone: stone.material,
+  }, (P) => {
+    // swap the plain shapes for the finer ones, keeping the beam and pans that move
+    body.children.filter((c) => c !== beam).forEach((c) => body.remove(c));
+    beam.children.filter((c) => !pans.includes(c)).forEach((c) => beam.remove(c));
+    pans.forEach((pn) => pn.clear());
+    [P.column, P.finial].forEach((m) => m && body.add(m));
+    if (P.beam) beam.add(P.beam);
+    for (const [i, side] of [[0, 'pan_l'], [1, 'pan_r']]) {
+      for (const k of ['chains', 'dish', 'scroll', 'stone']) { const m = P[`${side}_${k}`]; if (m) pans[i].add(m); }
+    }
+  });
   return {
     id: 'mayor', group, hit, holder,
     update(t, dt) {
@@ -350,6 +395,10 @@ export function fsu(assets = {}) {
   body.add(foot);
   holder.add(glowSprite('255,200,130', 2.0, 0.3));
   let last = -1;
+  bobParts('/models/tablet.glb', { tablet_stone: stoneMat, aged_brass: foot.material }, (P) => {
+    if (P.tablet) { body.remove(tab); body.add(P.tablet); }
+    if (P.foot) { body.remove(foot); body.add(P.foot); }
+  });
   return {
     id: 'fsu', group, hit, holder,
     update(t, dt, near) {
@@ -436,6 +485,14 @@ export function cow() {
   holder.add(spin);
   holder.add(glowSprite('255,190,90', 2.4, 0.5));
   let hop = 0;
+  bobParts('/models/calf.glb', { calf_gold: gold, eye_jet: new THREE.MeshPhysicalMaterial({ color: '#120c08', roughness: 0.1, clearcoat: 1 }) }, (P) => {
+    const calf = new THREE.Group();
+    Object.values(P).forEach((m) => calf.add(m));
+    calf.scale.setScalar(0.8);
+    calf.position.set(-0.07 * 0.8, -0.3 * 0.8, 0);
+    spin.remove(mesh);
+    spin.add(calf);
+  });
   return {
     id: 'lobola', group, hit, holder,
     update(t, dt, near) {
@@ -503,6 +560,12 @@ export function plane() {
   }
   holder.add(glowSprite('255,230,190', 1.8, 0.28));
   let open = 0.6, ov = 0;
+  bobParts('/models/scroll.glb', { old_walnut: OLD.wood(), old_gold: OLD.gold() }, (P) => {
+    rollers.forEach((r, i) => {
+      r.clear();
+      [P.roller_rod, P.roller_knobs].forEach((m) => m && r.add(i ? m.clone() : m));
+    });
+  });
   return {
     id: 'sharp', group, hit, holder,
     update(t, dt) {

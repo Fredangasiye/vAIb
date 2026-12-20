@@ -1,0 +1,22 @@
+# Z up, metres. R = 1 renders the turning shot; R = 0 exports the parts in their own frames for the website.
+R = 1
+s = 90 * t * R
+k = 1 + (1.5 - 1) * R
+lift = 1.0579999999999998 * R
+w = 0.62
+roller_rod = cyl(0.03, 0.46, segs=32) | add(cyl(0.012, 0.06, segs=16, at=[(0,0,0.24),(0,0,-0.24)])) | move((-w / 2 - 0.02) * R, 0, 0)  | scale(k) | move(0, 0, lift) | rot(0, 0, s) | mat("old_walnut", roughness=0.55, wear=0.5, dirt=0.6)
+roller_knobs = sphere(0.03, segs=24, rings=12) | scale(1, 1, 1.4) | move(0, 0, 0.27) | add(sphere(0.03, segs=24, rings=12) | scale(1, 1, 1.4) | move(0, 0, -0.27)) | move((-w / 2 - 0.02) * R, 0, 0)  | scale(k) | move(0, 0, lift) | rot(0, 0, s) | mat("old_gold", metallic=1, roughness=0.22, wear=0.35, dirt=0.3)
+set_roller2_rod = cyl(0.03, 0.46, segs=32) | add(cyl(0.012, 0.06, segs=16, at=[(0,0,0.24),(0,0,-0.24)])) | move((w / 2 + 0.02) * R, 0, 0)  | scale(k) | move(0, 0, lift) | rot(0, 0, s) | mat("old_walnut", roughness=0.55, wear=0.5, dirt=0.6)
+set_roller2_knobs = sphere(0.03, segs=24, rings=12) | scale(1, 1, 1.4) | move(0, 0, 0.27) | add(sphere(0.03, segs=24, rings=12) | scale(1, 1, 1.4) | move(0, 0, -0.27)) | move((w / 2 + 0.02) * R, 0, 0)  | scale(k) | move(0, 0, lift) | rot(0, 0, s) | mat("old_gold", metallic=1, roughness=0.22, wear=0.35, dirt=0.3)
+set_sheet = sheet(rows=[[(x, 0.014 * sin((x / w + 0.5) * 3 * pi + t * pi / 2), z) for x in linspace(-w / 2, w / 2, 40)] for z in linspace(-0.21, 0.21, 6)], t=0.004)  | scale(k) | move(0, 0, lift) | rot(0, 0, s) | mat("parchment", color="#e6d5ad", color2="#c4a970", shader="noise", scale=6, roughness=0.85, sheen=0.3, dirt=0.5)
+set_stand = box(w + 0.12, 0.07, 0.025) | bevel(all, 0.006, segs=2) | move(0, 0, -0.312) | add(cyl(0.025, 0.06 / k, segs=24) | move(0, 0, -0.312 - 0.03 / k - 0.0125))  | scale(k) | move(0, 0, lift) | rot(0, 0, s) | mat("aged_brass", color="#5e3d1f", metallic=1, roughness=0.45, wear=0.7, dirt=0.9, rough_var=0.6, edge="#c99052")
+set_seal = cyl(0.04, 0.008, axis=y, segs=32) | move(0.2, -0.016, -0.13)  | scale(k) | move(0, 0, lift) | rot(0, 0, s) | mat("wax_seal", color="#8e1f17", roughness=0.35, subsurface=0.3)
+
+set_plinth = cyl(0.3, 0.5, z0=0, segs=96) | bevel(rim, 0.03, segs=4) | rot(0, 0, s) | mat("old_stone", color="#a59c8c", color2="#77705f", shader="noise", scale=7, roughness=0.85, dirt=0.7, wear=0.6, bump=2)
+world(top="#07080c", horizon="#2e241a", bottom="#050506", strength=0.45, fog=0.04, fog_color="#3a2e22")
+ground(color="#1b1916", roughness=0.7)
+light("area", at=(-2.2, -2.6, 2.8), look=(0, 0, 1.0), power=700, size=1.4, color="#ffe2b8")
+light("area", at=(2.4, 1.8, 2.2), look=(0, 0, 1.1), power=420, size=1.0, color="#9fc8ff")
+light("spot", at=(0, -0.5, 4.2), look=(0, 0, 1.0), power=260, angle=28, color="#fff1d6")
+camera((0, -3.9, 1.5), (0, 0, 0.92), fov=32, aperture=0.02, focus=3.9)
+render(size=(720, 720), spp=24, frames=96, fps=24, tonemap="agx", lens=0.4, round=0.004)
