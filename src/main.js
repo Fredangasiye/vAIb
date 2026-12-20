@@ -266,10 +266,20 @@ async function start() {
   }
   if (qs.get('u')) u = uT = parseFloat(qs.get('u'));
 
+  // magnetic landings: arriving at a find holds you there, facing it,
+  // until you swipe on with some intent
+  const cap = { id: null, esc: 0, left: null };
+  const releaseCap = () => { if (cap.id) cap.left = cap.id; cap.id = null; cap.esc = 0; };
   const push = (du) => {
     if (mode !== 'walk') return;
-    uT = clamp(uT + du, 0, total);
     lastInput = tNow;
+    if (cap.id) {
+      cap.esc += du;
+      if (Math.abs(cap.esc) < 1.3) return;
+      du = cap.esc;
+      releaseCap();
+    }
+    uT = clamp(uT + du, 0, total);
   };
   // free look: how far you've turned your head from the way the stairs run
   const look = { yaw: 0, pitch: 0 };
@@ -316,6 +326,7 @@ async function start() {
       const fwd = ['ArrowDown', ' ', 'PageDown'].includes(e.key) ? 1 : -1;
       // jump to the next or previous find
       const next = fwd > 0 ? path.landings.find((L) => L.u > uT + 0.3) : [...path.landings].reverse().find((L) => L.u < uT - 0.3);
+      releaseCap();
       uT = next ? next.u : fwd > 0 ? total : 0;
       glide = 0;
       lastInput = tNow;
@@ -407,7 +418,7 @@ async function start() {
       while (samples.length > 2 && now - samples[0][0] > 90) samples.shift();
     } else {
       // drag the view: pull right to look left, like turning your head
-      look.yaw += dx * 0.0055; // swipe left to look left, right to look right
+      look.yaw -= dx * 0.0038; // drag the view round, gently
       if (axis === 'free') look.pitch = clamp(look.pitch + dy * 0.004, -0.6, 0.7);
       recenter = false;
       lastInput = tNow;
@@ -459,7 +470,7 @@ async function start() {
     b.setAttribute('aria-label', id === 'summit' ? 'The top' : APPS[id].name);
     b.addEventListener('click', () => {
       const L = path.landings.find((l) => l.id === id);
-      if (L) { uT = L.u; lastInput = tNow; }
+      if (L) { releaseCap(); uT = L.u; lastInput = tNow; }
     });
     trackEl.appendChild(b);
   });
@@ -608,8 +619,16 @@ async function start() {
     setTimeout(() => { $('intro').hidden = true; }, 1300);
     showHub(true);
   }
+  const hubDpr = Math.min(window.devicePixelRatio || 1, tier.level === 'low' ? 1.5 : 2.5);
+  function hiRes(on) {
+    renderer.setPixelRatio(on ? hubDpr : tier.dpr);
+    renderer.setSize(innerWidth, innerHeight);
+    if (on) hub.resize(hubDpr);
+    else if (post) post.setSize(innerWidth, innerHeight);
+  }
   function showHub(first) {
     mode = 'hub';
+    hiRes(true);
     hubOn = true;
     hub.setZoom(0);
     hub.powerUp();
@@ -626,6 +645,7 @@ async function start() {
   // into the stairway
   function begin() {
     hubOn = false;
+    hiRes(false);
     hubbar.hidden = true;
     hubbar.classList.remove('on');
     hud.classList.remove('inhub');
@@ -820,11 +840,13 @@ async function start() {
       lastInput = tNow;
       if (uT <= 0 || uT >= total) glide = 0;
     } else glide = 0;
-    if (!dragging && tNow - lastInput > 0.3 && Math.abs(glide) < 0.6 && mode === 'walk') {
-      // magnetic landings: ease in onto a find when you slow down near one
+    if (mode === 'walk' && !cap.id) {
+      // reaching a find's landing pulls you onto it and turns you to face it
       for (const L of path.landings) {
-        const d = Math.abs(uT - L.u);
-        if (d < 2.2) { uT = damp(uT, L.u, 4.5, dt); glide = 0; break; }
+        if (L.top) continue;
+        const d = Math.abs(u - L.u);
+        if (cap.left === L.id) { if (d > 3) cap.left = null; continue; }
+        if (d < 2.4) { cap.id = L.id; cap.esc = 0; uT = L.u; glide = 0; recenter = true; break; }
       }
     }
     if (pendingOpen && Math.abs(u - uT) < 0.15) openRoom(pendingOpen);
@@ -870,7 +892,8 @@ async function start() {
     // ...unless you're slowing in to it: then the view swings round to face it
     if (frameCamera.first === undefined) frameCamera.still = 1;
     frameCamera.still = damp(frameCamera.still || 0, walkK < 0.45 ? 1 : 0, walkK < 0.45 ? 2.2 : 5, dt);
-    const wf = w * frameCamera.still;
+    frameCamera.cap = damp(frameCamera.cap || 0, cap.id ? 1 : 0, cap.id ? 3.2 : 2, dt);
+    const wf = Math.max(w * frameCamera.still, frameCamera.cap * sm(4, 1.2, nearD));
     if (near && !near.top) {
       const f = finds[near.id];
       tmp.copy(f.group.position).sub(eye);
@@ -907,9 +930,10 @@ async function start() {
     lean.y = damp(lean.y, lean.ty, 2.2, dt);
     if (frameCamera.first === undefined) { frameCamera.first = false; yaw = yawT; pitch = pitchT; }
     // the head follows the stairs' turns gently, a little slower while you climb
-    const yawRate = dragging && !locked ? 8 : lerp(2.6, 1.6, walkK);
+    const yawRate = dragging && !locked ? 8 : Math.max(lerp(2.6, 1.6, walkK), (frameCamera.cap || 0) * 3.4);
     yaw += wrap(yawT - yaw) * (1 - Math.exp(-yawRate * dt));
     pitch = damp(pitch, pitchT, 3.2, dt);
+    if (qs.has('dbg')) window.__dbg = { u, uT, cap: cap.id, wf, yaw, yawT, nearD, look: look.yaw, still: frameCamera.still, capK: frameCamera.cap };
     const rollT = -wrap(yawT - yaw) * 0.05 + gust * 0.004 + Math.sin(ph * 0.5) * 0.003 * walkK;
     roll = damp(roll, rollT, 3, dt);
 
@@ -952,7 +976,7 @@ async function start() {
     renderer.setSize(innerWidth, innerHeight);
     if (post) post.setSize(innerWidth, innerHeight);
     if (post) post.rays.uniforms.uAspect.value = camera.aspect;
-    hub.resize();
+    if (hubOn) hub.resize(hubDpr);
   }
   addEventListener('resize', resize);
   resize();

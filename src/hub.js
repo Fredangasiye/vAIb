@@ -25,9 +25,11 @@ export const OPTIONS = [
 
 function cardTexture(o, i, n) {
   const c = document.createElement('canvas');
-  c.width = 640; c.height = 400;
+  const SC = 2; // draw at double size so the panels stay crisp up close
+  c.width = 640 * SC; c.height = 400 * SC;
   const g = c.getContext('2d');
-  const W = c.width, H = c.height, k = 26;
+  g.scale(SC, SC);
+  const W = 640, H = 400, k = 26;
   // glass body with cut corners
   const body = () => {
     g.beginPath();
@@ -70,7 +72,9 @@ function cardTexture(o, i, n) {
   g.fillText('TAP TO ENTER  ›', W - 270, H - 44);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.anisotropy = 8;
+  tex.generateMipmaps = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
   return tex;
 }
 
@@ -107,7 +111,7 @@ export function makeHub(renderer, tier, font) {
   // ---- the word: small v, capital AI, small b ----
   const word = new THREE.Group();
   const SIZE = 1.7;
-  const opts = { font, size: SIZE, depth: 0.36, curveSegments: tier.level === 'low' ? 5 : 10, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.03, bevelSegments: tier.level === 'low' ? 2 : 4 };
+  const opts = { font, size: SIZE, depth: 0.36, curveSegments: tier.level === 'low' ? 10 : 20, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.03, bevelSegments: tier.level === 'low' ? 3 : 6 };
   const scanU = { uScan: { value: -5 }, uPower: { value: 0 }, uBurst: { value: 0 } };
   const faceMat = (col, inten) => {
     const m = new THREE.MeshStandardMaterial({ color: '#0b1118', emissive: col, emissiveIntensity: inten, metalness: 0.3, roughness: 0.35 });
@@ -153,20 +157,20 @@ export function makeHub(renderer, tier, font) {
   // ---- the dais it hovers over, rings and a beam of light ----
   const dais = new THREE.Group();
   dais.scale.setScalar(0.78);
-  const top = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.5, 0.22, 64), new THREE.MeshStandardMaterial({ color: '#0d141c', metalness: 0.9, roughness: 0.3 }));
+  const top = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.5, 0.22, 128), new THREE.MeshStandardMaterial({ color: '#0d141c', metalness: 0.9, roughness: 0.3 }));
   top.position.y = 0.11;
   dais.add(top);
   const glowLine = new THREE.MeshBasicMaterial({ color: CYAN, toneMapped: false });
-  const edge = new THREE.Mesh(new THREE.TorusGeometry(2.32, 0.02, 8, 128), glowLine);
+  const edge = new THREE.Mesh(new THREE.TorusGeometry(2.32, 0.02, 12, 256), glowLine);
   edge.rotation.x = Math.PI / 2; edge.position.y = 0.23;
   dais.add(edge);
-  const inner = new THREE.Mesh(new THREE.TorusGeometry(1.4, 0.012, 8, 96), glowLine);
+  const inner = new THREE.Mesh(new THREE.TorusGeometry(1.4, 0.012, 12, 192), glowLine);
   inner.rotation.x = Math.PI / 2; inner.position.y = 0.23;
   dais.add(inner);
   scene.add(dais);
   const rings = [];
   for (let i = 0; i < 3; i++) {
-    const r = new THREE.Mesh(new THREE.TorusGeometry(2.5 + i * 0.35, 0.01 + (i === 1 ? 0.008 : 0), 6, 160, i === 2 ? Math.PI * 1.4 : Math.PI * 2), new THREE.MeshBasicMaterial({ color: i === 1 ? ICE : CYAN, transparent: true, opacity: 0.8, toneMapped: false, depthWrite: false }));
+    const r = new THREE.Mesh(new THREE.TorusGeometry(2.5 + i * 0.35, 0.01 + (i === 1 ? 0.008 : 0), 10, 320, i === 2 ? Math.PI * 1.4 : Math.PI * 2), new THREE.MeshBasicMaterial({ color: i === 1 ? ICE : CYAN, transparent: true, opacity: 0.8, toneMapped: false, depthWrite: false }));
     r.position.y = WORD_Y + 0.55;
     r.userData.s = [0.15, -0.22, 0.31][i];
     r.rotation.x = Math.PI / 2 + [0.35, -0.25, 0.12][i];
@@ -185,13 +189,13 @@ export function makeHub(renderer, tier, font) {
         gl_FragColor = vec4(vec3(0.25, 0.8, 1.0) * edge * h * streak * 0.5 * uPower, 1.0);
       }`,
   });
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.15, 6.5, 48, 1, true), beamMat);
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.15, 6.5, 96, 1, true), beamMat);
   beam.position.y = 3.45;
   scene.add(beam);
 
   // ---- the floor: a dark glass grid, with a pulse running out from the middle ----
   const floorMat = new THREE.ShaderMaterial({
-    transparent: true,
+    transparent: false,
     uniforms: { uT: { value: 0 }, uPulse: { value: 0 }, uBurstT: { value: 99 }, uPower: scanU.uPower },
     vertexShader: `varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position,1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: `uniform float uT, uBurstT, uPower; varying vec3 vW;
@@ -209,7 +213,7 @@ export function makeHub(renderer, tier, font) {
         vec3 col = vec3(0.012, 0.022, 0.035);
         vec3 line = vec3(0.2, 0.82, 1.0);
         col += line * (g * fade * (0.32 + pulse * 1.2) + pulse * 0.25 * fade + circ * (0.5 + 0.5 * spin) * 0.9 + burst * 1.4) * uPower;
-        gl_FragColor = vec4(col, 0.9);
+        gl_FragColor = vec4(col, 1.0);
         #include <fog_fragment>
       }`,
     fog: true,
@@ -223,15 +227,6 @@ export function makeHub(renderer, tier, font) {
   floor.renderOrder = 1;
   scene.add(floor);
 
-  // the floor mirrors the word, the dais and the rings
-  const mirror = new THREE.Group();
-  mirror.scale.y = -1;
-  for (const o of [word, dais, ...rings]) {
-    const c = o.clone();
-    mirror.add(c);
-  }
-  mirror.traverse((o) => { o.renderOrder = -1; });
-  scene.add(mirror);
 
   // ---- the chamber: a ring of light columns far off, a halo of light overhead ----
   const colMat = new THREE.MeshBasicMaterial({ color: '#1a8fc0', transparent: true, opacity: 0.5, toneMapped: false, depthWrite: false });
@@ -314,7 +309,7 @@ export function makeHub(renderer, tier, font) {
   let comp = null, bloom = null, grade = null;
   if (tier.post) {
     const size = renderer.getDrawingBufferSize(new THREE.Vector2());
-    const rt = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: tier.msaa || 0 });
+    const rt = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: renderer.capabilities.isWebGL2 ? 4 : 0 });
     comp = new EffectComposer(renderer, rt);
     comp.addPass(new RenderPass(scene, camera));
     bloom = new UnrealBloomPass(new THREE.Vector2(size.x / 2, size.y / 2), tier.level === 'high' ? 0.8 : 0.7, 0.5, 0.75);
@@ -371,9 +366,9 @@ export function makeHub(renderer, tier, font) {
     burst() { state.burst = 0; },
     setZoom(z) { zoom = z; },
     powerUp() { t0.v = 0; },
-    resize() {
+    resize(dpr) {
       frame();
-      if (comp) comp.setSize(innerWidth, innerHeight);
+      if (comp) { if (dpr) comp.setPixelRatio(dpr); comp.setSize(innerWidth, innerHeight); }
       pMat.uniforms.uPx.value = renderer.getPixelRatio();
     },
     update(dt, t) {
@@ -396,10 +391,6 @@ export function makeHub(renderer, tier, font) {
       word.rotation.y = Math.sin(t * 0.23) * 0.32;
       halo.material.opacity = (tier.post ? 0.12 : 0.4) * flick * (0.9 + 0.1 * Math.sin(t * 2.1));
       rings.forEach((r, i) => { r.rotation.z += r.userData.s * dt; r.position.y = word.position.y + 0.55; r.material.opacity = 0.45 * flick; });
-      // mirror follows
-      mirror.children[0].position.copy(word.position); mirror.children[0].rotation.copy(word.rotation);
-      rings.forEach((r, i) => { const c = mirror.children[2 + i]; c.position.copy(r.position); c.rotation.copy(r.rotation); });
-      mirror.children[0].children.forEach((c, i) => { c.visible = letters[i].visible; });
       // the ring of cards
       ring.a = damp(ring.a, ring.target, 6, dt);
       focus = focusIndex();
