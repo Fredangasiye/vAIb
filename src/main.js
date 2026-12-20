@@ -727,6 +727,25 @@ async function start() {
         + `<div class="row"><button class="hgo" type="button" data-go="quote">Get a quote</button></div>`;
       body.querySelectorAll('[data-see]').forEach((b) => b.addEventListener('click', () => seeApp(b.dataset.see)));
     } else if (id === 'quote') {
+      // a little joke first: a famous quote, then the real thing
+      const Q = [
+        ['Well begun is half done.', 'Aristotle'],
+        ['Fortune favours the bold.', 'Virgil'],
+        ['Knowledge is power.', 'Francis Bacon'],
+        ['The secret of getting ahead is getting started.', 'Mark Twain, they say'],
+        ['Simplicity is the ultimate sophistication.', 'Leonardo da Vinci, supposedly'],
+      ];
+      const [qt, who] = Q[Math.floor(Math.random() * Q.length)];
+      $('holo-over').textContent = 'Get a quote';
+      $('holo-title').textContent = 'Here you go:';
+      body.innerHTML = `<blockquote class="joke">"${qt}"<cite>${who}</cite></blockquote><p class="kid" id="kid">Kidding. Let's get you a real one.</p>`;
+      sfx.tick(0.7);
+      let done = false;
+      const go = () => { if (done || !holoOpen) return; done = true; openHolo('quote-form'); };
+      setTimeout(() => { const k = $('kid'); if (k && !done) { k.classList.add('on'); sfx.tick(0.6, true); } }, 1500);
+      setTimeout(go, 2900);
+      body.addEventListener('click', go, { once: true });
+    } else if (id === 'quote-form') {
       $('holo-over').textContent = 'Get a quote';
       $('holo-title').textContent = 'Tell us what you need';
       body.innerHTML = `<p class="t">Describe the app or the problem, and we'll come back to you with a plan and a price.</p>
@@ -760,7 +779,7 @@ async function start() {
     if (form) form.addEventListener('submit', (e) => {
       e.preventDefault();
       const name = $('hf-name').value.trim(), msg = $('hf-msg').value.trim();
-      const subj = id === 'build' ? 'vaib: build this for me' : id === 'quote' ? 'vaib: quote request' : 'vaib: hello';
+      const subj = id === 'build' ? 'vaib: build this for me' : id === 'quote-form' ? 'vaib: quote request' : 'vaib: hello';
       location.href = mailto(subj, `Hi vaib,\n\n${msg}\n\n${name}`);
     });
     body.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => {

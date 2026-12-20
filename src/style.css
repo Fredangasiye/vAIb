@@ -208,3 +208,8 @@ body.at-top #cta, body.in-panel #cta { opacity: 0; pointer-events: none; }
 #vision-end .t { margin: 0 0 18px; font-size: 17px; color: rgba(255,255,255,.88); }
 #vision-end .row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
 #vision-end .hgo.ghost { background: rgba(0,0,0,.25); color: #fff; border-color: rgba(255,255,255,.6); box-shadow: none; clip-path: none; }
+
+#holo .joke { margin: 8px 0 14px; font-size: clamp(22px, 5.5vw, 28px); font-style: italic; line-height: 1.3; color: #fff; }
+#holo .joke cite { display: block; margin-top: 10px; font-size: 14px; font-style: normal; color: var(--cy); letter-spacing: .04em; }
+#holo .kid { margin: 0; font-size: 17px; font-weight: 600; color: var(--cy); opacity: 0; transform: translateY(6px); transition: opacity .4s var(--ease), transform .4s var(--ease); }
+#holo .kid.on { opacity: 1; transform: none; }
