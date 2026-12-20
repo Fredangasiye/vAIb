@@ -381,3 +381,57 @@ export function blip(freq = 880, vol = 0.12, len = 0.18) {
   g.connect(rev);
   o.start(now); o.stop(now + len + 0.05);
 }
+
+// Turning the panels: a low mechanical thud with a dry electronic click on top
+// and a short servo whir, like a heavy machine locking into place.
+export function tick(vol = 1, deep = false) {
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  // sub thud
+  const o = ctx.createOscillator();
+  o.type = 'sine';
+  o.frequency.setValueAtTime(deep ? 80 : 110, now);
+  o.frequency.exponentialRampToValueAtTime(deep ? 30 : 42, now + (deep ? 0.35 : 0.18));
+  const og = ctx.createGain();
+  og.gain.setValueAtTime(0, now);
+  og.gain.linearRampToValueAtTime(0.55 * vol, now + 0.006);
+  og.gain.exponentialRampToValueAtTime(0.0001, now + (deep ? 0.7 : 0.38));
+  o.connect(og).connect(fx);
+  o.start(now); o.stop(now + 0.8);
+  // dry click
+  const n = ctx.createBufferSource();
+  n.buffer = noiseBuffer(0.08, 'white');
+  const bp = ctx.createBiquadFilter();
+  bp.type = 'bandpass'; bp.frequency.value = deep ? 1800 : 2600; bp.Q.value = 1.6;
+  const ng = ctx.createGain();
+  ng.gain.setValueAtTime(0.22 * vol, now);
+  ng.gain.exponentialRampToValueAtTime(0.0001, now + 0.035);
+  n.connect(bp).connect(ng).connect(fx);
+  n.start(now); n.stop(now + 0.08);
+  // servo whir: a low buzz through a filter that opens and closes
+  const s = ctx.createOscillator();
+  s.type = 'sawtooth';
+  s.frequency.setValueAtTime(deep ? 46 : 58, now);
+  const lp = ctx.createBiquadFilter();
+  lp.type = 'lowpass'; lp.Q.value = 6;
+  lp.frequency.setValueAtTime(180, now);
+  lp.frequency.exponentialRampToValueAtTime(deep ? 1400 : 950, now + 0.07);
+  lp.frequency.exponentialRampToValueAtTime(160, now + (deep ? 0.5 : 0.26));
+  const sg = ctx.createGain();
+  sg.gain.setValueAtTime(0, now);
+  sg.gain.linearRampToValueAtTime(0.07 * vol, now + 0.02);
+  sg.gain.exponentialRampToValueAtTime(0.0001, now + (deep ? 0.55 : 0.3));
+  s.connect(lp).connect(sg).connect(fx);
+  sg.connect(rev);
+  s.start(now); s.stop(now + 0.6);
+  if (deep) {
+    // a second, softer lock a beat later
+    setTimeout(() => {
+      const t = ctx.currentTime;
+      const c = ctx.createBufferSource(); c.buffer = noiseBuffer(0.06, 'white');
+      const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 3200; f.Q.value = 2;
+      const g = ctx.createGain(); g.gain.setValueAtTime(0.12 * vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.03);
+      c.connect(f).connect(g).connect(fx); c.start(t); c.stop(t + 0.06);
+    }, 110);
+  }
+}

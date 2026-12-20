@@ -662,7 +662,7 @@ async function start() {
   function setHubBar(force) {
     const i = hub.focus;
     if (i === hubShown && !force) return;
-    if (hubShown >= 0 && !force) sfx.blip(660 + i * 110, 0.06, 0.14);
+    if (hubShown >= 0 && !force) sfx.tick(0.9);
     hubShown = i;
     const o = OPTIONS[i];
     $('hub-no').textContent = `${String(i + 1).padStart(2, '0')} / ${String(OPTIONS.length).padStart(2, '0')}`;
@@ -673,7 +673,7 @@ async function start() {
   function openOption(i) {
     if (!hubOn || trans.k >= 0 || holoOpen) return;
     const o = OPTIONS[i];
-    sfx.blip(990, 0.12, 0.3);
+    sfx.tick(1, true);
     if (o.id === 'stairs') {
       // dive through the panel into a white light, wake at the foot of the stairs
       trans.k = 0; trans.kind = 'in'; trans.dur = 1.5;
@@ -770,7 +770,7 @@ async function start() {
     if (!cancel && hp.moved <= 8) {
       const hit = hub.pick(e.clientX, e.clientY);
       if (hit && hit.card !== undefined) { if (hit.card === hub.focus) openOption(hit.card); else hub.goTo(hit.card); }
-      else if (hit && hit.word) { hub.burst(); sfx.blip(440, 0.12, 0.5); sfx.blip(660, 0.08, 0.6); }
+      else if (hit && hit.word) { hub.burst(); sfx.tick(1, true); }
     } else hub.settle();
   };
   addEventListener('pointerup', (e) => hubUp(e, false));
