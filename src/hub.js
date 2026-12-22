@@ -41,7 +41,7 @@ function cardTexture(o, i, n) {
   g.lineWidth = 2; g.strokeStyle = 'rgba(20,26,32,0.16)'; rr(22, 22, W - 44, H - 44, 26); g.stroke();
   // index and a row of ticks
   g.fillStyle = SOFT;
-  g.font = '600 24px ui-monospace, Menlo, Consolas, monospace';
+  g.font = '500 23px "JetBrains Mono", ui-monospace, Menlo, monospace';
   g.fillText(`${String(i + 1).padStart(2, '0')} / ${String(n).padStart(2, '0')}`, 48, 70);
   g.fillStyle = FAINT;
   for (let t = 0; t < 14; t++) g.fillRect(W - 64 - t * 14, 54, 5, t % 4 === 0 ? 18 : 10);
@@ -59,14 +59,14 @@ function cardTexture(o, i, n) {
   g.restore();
   // title and line
   g.fillStyle = INK;
-  g.font = '600 56px "Helvetica Neue", Inter, Arial, sans-serif';
+  g.font = '600 54px Sora, "Inter Variable", "Helvetica Neue", Arial, sans-serif';
   g.fillText(o.name, 152, 216);
   g.fillStyle = SOFT;
-  g.font = '500 30px "Helvetica Neue", Inter, Arial, sans-serif';
+  g.font = '450 29px "Inter Variable", "Helvetica Neue", Arial, sans-serif';
   g.fillText(o.line, 154, 262);
   // a short cyan rule and the call to action
   g.fillStyle = ACC; g.fillRect(48, H - 66, 46, 4);
-  g.font = '600 22px ui-monospace, Menlo, Consolas, monospace';
+  g.font = '500 21px "JetBrains Mono", ui-monospace, Menlo, monospace';
   g.fillText('TAP TO ENTER  \u203a', W - 262, H - 52);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;

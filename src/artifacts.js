@@ -25,7 +25,7 @@ function canvasTex(w, h, draw) {
   return t;
 }
 const SERIF = '"Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif';
-const SANS = '-apple-system, "SF Pro Text", "Helvetica Neue", Arial, sans-serif';
+const SANS = '"Inter Variable", -apple-system, "SF Pro Text", "Helvetica Neue", Arial, sans-serif';
 
 function glowSprite(color = '255,210,150', size = 2.2, opacity = 0.55) {
   const tex = canvasTex(128, 128, (c, w, h) => {

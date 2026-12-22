@@ -1,4 +1,9 @@
 import * as THREE from 'three';
+import '@fontsource/sora/400.css';
+import '@fontsource/sora/500.css';
+import '@fontsource/sora/600.css';
+import '@fontsource-variable/inter/index.css';
+import '@fontsource/jetbrains-mono/500.css';
 import { EXRLoader } from 'three/examples/jsm/loaders/EXRLoader.js';
 import { APPS, ORDER, MUSIC, mailto } from './apps.js';
 import { buildPath, buildStairs, sampleAt, RISE, W as STAIR_W } from './stairs.js';
@@ -228,6 +233,13 @@ async function start() {
 
   // ---------- post ----------
   let post = tier.post ? makePost(renderer, scene, camera, tier) : null;
+  // the room's panels are drawn on canvases: let the fonts arrive first (but never wait long)
+  try {
+    await Promise.race([
+      Promise.all(['600 56px Sora', '500 30px "Inter Variable"', '500 22px "JetBrains Mono"'].map((f) => document.fonts.load(f))),
+      new Promise((r) => setTimeout(r, 1500)),
+    ]);
+  } catch (e) {}
   const hub = makeHub(renderer, tier, font);
   // the vision ride is a rendered film (Blender, real Joburg CBD); loaded when someone starts walking toward it
   const film = $('vision-film'), vf = $('vf'), vfBg = $('vf-bg');
@@ -739,7 +751,7 @@ async function start() {
       $('holo-title').textContent = 'Five apps, ready to see';
       body.innerHTML = ORDER.map((k) => { const a = APPS[k];
         const live = a.url ? `<a href="${a.url}" target="_blank" rel="noopener">Try it live</a>` : `<a href="${mailto(`vaib: ${a.name} demo`, `Hi vaib,\n\nI'd like to see a demo of ${a.name}.\n\n`)}">${a.tryLabel}</a>`;
-        return `<div class="appcard"><b>${a.name}</b><span>${a.line}</span><div class="acts">${live}<button type="button" class="ghost2" data-see="${k}">See it</button></div></div>`; }).join('')
+        return `<div class="appcard"><small class="no">${a.no}</small><b>${a.name}</b><span>${a.line}</span><div class="acts">${live}<button type="button" class="ghost2" data-see="${k}">See it</button></div></div>`; }).join('')
         + `<div class="row"><button class="hgo" type="button" data-go="quote">Get a quote</button></div>`;
       body.querySelectorAll('[data-see]').forEach((b) => b.addEventListener('click', () => seeApp(b.dataset.see)));
     } else if (id === 'quote') {
