@@ -231,10 +231,12 @@ async function start() {
   const hub = makeHub(renderer, tier, font);
   // the vision ride is a rendered film (Blender, real Joburg CBD); loaded when someone starts walking toward it
   const film = $('vision-film'), vf = $('vf'), vfBg = $('vf-bg');
-  const FILM_SRC = '/media/vision-joburg.mp4';
+  // an upright screen gets the portrait cut, a wide one the landscape cut
+  const filmSrc = () => (innerHeight > innerWidth ? '/media/vision-joburg-portrait.mp4' : '/media/vision-joburg.mp4');
   function loadFilm() {
-    if (vf.getAttribute('src')) return;
-    vf.src = FILM_SRC; vfBg.src = FILM_SRC; vf.load(); vfBg.load();
+    const src = filmSrc();
+    if (vf.getAttribute('src') === src) return;
+    vf.src = src; vfBg.src = src; vf.load(); vfBg.load();
   }
   let visionOn = false, visionEnded = false, nextWhoosh = 0;
 
