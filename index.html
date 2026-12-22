@@ -144,6 +144,10 @@
 <p id="walk-hint" class="walk-hint" hidden>Scroll down to move forward</p>
 
 <!-- The vision ride -->
+<div id="vision-film" hidden>
+  <video id="vf-bg" muted playsinline preload="none" aria-hidden="true"></video>
+  <video id="vf" muted playsinline preload="none"></video>
+</div>
 <button id="vision-skip" class="icon vskip" type="button" aria-label="Back to the room" hidden>
   <svg viewBox="0 0 24 24" width="22" height="22"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
 </button>
@@ -155,6 +159,7 @@
     <button class="hgo" type="button" id="vision-quote">Get a quote</button>
     <button class="hgo ghost" type="button" id="vision-back">Back to the room</button>
   </div>
+  <p class="vcredit">City model: <a href="https://sketchfab.com/3d-models/johannesburg-city-cdb18e6c0d29434c910db1d6871dfeda" target="_blank" rel="noopener">"Johannesburg City"</a> by <a href="https://sketchfab.com/aaelick" target="_blank" rel="noopener">aaelick</a>, <a href="http://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Taxi based on "2005 Toyota HiAce" by ActsOfDoge.</p>
 </section>
 
 <!-- No-WebGL fallback -->

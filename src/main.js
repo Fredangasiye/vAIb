@@ -9,7 +9,6 @@ import { makePost } from './post.js';
 import { makeStorm } from './storm.js';
 import { makeRain } from './rain.js';
 import { makeHub, OPTIONS } from './hub.js';
-import { makeVision } from './vision.js';
 import { FontLoader } from 'three/examples/jsm/loaders/FontLoader.js';
 import * as sfx from './audio.js';
 
@@ -230,7 +229,13 @@ async function start() {
   // ---------- post ----------
   let post = tier.post ? makePost(renderer, scene, camera, tier) : null;
   const hub = makeHub(renderer, tier, font);
-  let vision = null; // built the first time someone asks to see it
+  // the vision ride is a rendered film (Blender, real Joburg CBD); loaded when someone starts walking toward it
+  const film = $('vision-film'), vf = $('vf'), vfBg = $('vf-bg');
+  const FILM_SRC = '/media/vision-joburg.mp4';
+  function loadFilm() {
+    if (vf.getAttribute('src')) return;
+    vf.src = FILM_SRC; vfBg.src = FILM_SRC; vf.load(); vfBg.load();
+  }
   let visionOn = false, visionEnded = false, nextWhoosh = 0;
 
   // ---------- atmosphere by height: dawn mist, inside the cloud, into the light ----------
@@ -698,7 +703,7 @@ async function start() {
     sfx.tick(1, true);
     if (o.id === 'vision') {
       // walk into the word: its light grows until there's nothing but white
-      if (!vision) { vision = makeVision(renderer, tier, font); vision.resize(hubDpr); }
+      loadFilm();
       // the panels move aside and you walk toward the word yourself
       walkV.on = true; walkV.w = 0; walkV.aside = 0; walkV.fired = false;
       hubbar.classList.add('off');
@@ -876,7 +881,9 @@ async function start() {
     visionOn = true;
     visionEnded = false;
     mode = 'vision';
-    vision.reset();
+    loadFilm();
+    film.hidden = false;
+    for (const v of [vf, vfBg]) { try { v.currentTime = 0; } catch (e) {} const p = v.play(); if (p && p.catch) p.catch(() => {}); }
     nextWhoosh = 3;
     $('cta').hidden = true;
     $('vision-skip').hidden = false;
@@ -890,6 +897,7 @@ async function start() {
     $('cta').hidden = false;
     trans.k = 0; trans.kind = 'out'; trans.dur = 1.0;
     mode = 'jump';
+    setTimeout(() => { if (!visionOn) { film.hidden = true; vf.pause(); vfBg.pause(); } }, 450);
   }
   $('vision-skip').addEventListener('click', () => (walkV.on ? cancelWalk() : endVision()));
   $('vision-back').addEventListener('click', endVision);
@@ -914,7 +922,7 @@ async function start() {
   });
   addEventListener('pointermove', (e) => {
     if (walkV.on && hp.down && e.pointerId === hp.id) { walkBy((e.clientY - hp.ly) * 0.0022); hp.ly = e.clientY; return; }
-    if (visionOn && hp.down && e.pointerId === hp.id) { vision.drag(e.clientX - hp.lx); hp.lx = e.clientX; return; }
+    if (visionOn && hp.down && e.pointerId === hp.id) { hp.lx = e.clientX; return; }
     if (!hubOn) return;
     if (e.pointerType === 'mouse') hub.pointer((e.clientX / innerWidth - 0.5) * 2, (e.clientY / innerHeight - 0.5) * 2);
     if (!hp.down || e.pointerId !== hp.id) return;
@@ -981,7 +989,7 @@ async function start() {
   $('enter-quiet').addEventListener('click', () => enterRoom(false));
   if (qs.get('shot')) { enterRoom(false); begin(); introK = 1; }
   else if (qs.get('hub')) enterRoom(false);
-  if (qs.get('vision')) { enterRoom(false); if (!vision) { vision = makeVision(renderer, tier, font); vision.resize(hubDpr); } startVision(); const vt = parseFloat(qs.get('vision')); if (vt > 1) vision.update(vt); }
+  if (qs.get('vision')) { enterRoom(false); startVision(); const vt = parseFloat(qs.get('vision')); if (vt > 1) { vf.currentTime = vt; vfBg.currentTime = vt; } }
 
   // ---------- camera ----------
   const S = {};
@@ -1143,7 +1151,6 @@ async function start() {
     if (post) post.setSize(innerWidth, innerHeight);
     if (post) post.rays.uniforms.uAspect.value = camera.aspect;
     if (hubOn) hub.resize(hubDpr);
-    if (vision) vision.resize(hubDpr);
   }
   addEventListener('resize', resize);
   resize();
@@ -1173,18 +1180,17 @@ async function start() {
     const t = tNow;
     transStep(dt);
     walkStep(dt);
-    if (visionOn || (trans.k >= 0 && trans.kind === 'out' && mode === 'jump' && vision && !hubOn && dock.hidden)) {
-      if (visionOn) {
-        const k = vision.update(dt);
+    if (visionOn) {
+      {
+        const k = vf.duration ? vf.currentTime / vf.duration : 0;
         if (tNow > nextWhoosh && k > 0.15 && k < 0.85) { sfx.whoosh(0.9 + Math.random() * 0.8, 0.12 + Math.random() * 0.12, Math.random() < 0.5); nextWhoosh = tNow + 1.5 + Math.random() * 2.5; }
-        if (k >= 1 && !visionEnded) {
+        if ((vf.ended || k >= 0.999) && !visionEnded) {
           visionEnded = true;
           sfx.chime(76); setTimeout(() => sfx.chime(83), 300);
           $('vision-end').hidden = false;
           requestAnimationFrame(() => $('vision-end').classList.add('on'));
         }
       }
-      vision.render(t);
       return;
     }
     if (hubOn) {
