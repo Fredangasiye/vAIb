@@ -39,19 +39,31 @@
 <header id="hud" hidden>
   <a class="wordmark" href="#" id="home" aria-label="Back to the start">vaib</a>
   <div class="hud-r">
-  <button id="menu" class="icon" type="button" aria-label="Back to the room">
-    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5" fill="currentColor"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5" fill="currentColor"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5" fill="currentColor"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5" fill="currentColor"/></svg>
-  </button>
   <button id="center" class="icon" type="button" aria-label="Face the stairs again" hidden>
     <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.6" fill="none"/><path d="M12 5.5l3 6.5h-6z" fill="currentColor"/></svg>
   </button>
-  <button id="lock" class="pill" type="button" aria-pressed="true" hidden>
-    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" fill="currentColor"/><path class="shackle" d="M8 11V8a4 4 0 0 1 8 0v3" stroke="currentColor" stroke-width="1.8" fill="none"/></svg>
-    <span>Climbing</span>
+  <button id="quote2" class="quote quote-hud" type="button">Get a quote</button>
+  <button id="more" class="icon" type="button" aria-label="Menu" aria-expanded="false" aria-controls="hudmenu">
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 8h14M5 12h14M5 16h14" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
   </button>
-  <button id="mute" class="icon" aria-label="Sound off" aria-pressed="false">
-    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path class="spk" d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path class="wave" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round"/><path class="cross" d="M16.5 9.5l5 5m0-5l-5 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
-  </button>
+  <div id="hudmenu" class="hudmenu" role="menu" hidden>
+    <button id="menu" class="mrow" type="button" role="menuitem">
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5" fill="currentColor"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5" fill="currentColor"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5" fill="currentColor"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5" fill="currentColor"/></svg>
+      <span>Back to the room</span>
+    </button>
+    <button id="allapps" class="mrow" type="button" role="menuitem">
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h9" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+      <span>See all apps</span>
+    </button>
+    <button id="lock" class="mrow" type="button" role="menuitemcheckbox" aria-pressed="true" hidden>
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" fill="currentColor"/><path class="shackle" d="M8 11V8a4 4 0 0 1 8 0v3" stroke="currentColor" stroke-width="1.8" fill="none"/></svg>
+      <span>Climbing</span><small>Swipe mode</small>
+    </button>
+    <button id="mute" class="mrow" type="button" role="menuitemcheckbox" aria-label="Sound off" aria-pressed="false">
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path class="spk" d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path class="wave" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round"/><path class="cross" d="M16.5 9.5l5 5m0-5l-5 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      <span class="mlabel">Sound</span><small class="mstate">On</small>
+    </button>
+  </div>
   </div>
 </header>
 

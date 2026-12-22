@@ -310,7 +310,7 @@ async function start() {
   const setLock = (v) => {
     locked = v;
     lockBtn.setAttribute('aria-pressed', String(v));
-    lockBtn.querySelector('span').textContent = v ? 'Climbing' : 'Looking';
+    lockBtn.querySelector('span').textContent = v ? 'Climbing' : 'Looking around';
     $('hint').textContent = v ? 'Swipe down to climb · tap Climbing to look around' : 'Drag to look around · tap Looking to climb again';
     $('hint').classList.remove('gone');
     hintAt = tNow;
@@ -620,6 +620,7 @@ async function start() {
     sfx.setMuted(m);
     muteBtn.setAttribute('aria-pressed', String(m));
     muteBtn.setAttribute('aria-label', m ? 'Sound on' : 'Sound off');
+    muteBtn.querySelector('.mstate').textContent = m ? 'Off' : 'On';
   });
 
   $('credit').textContent = MUSIC.credit || '';
@@ -635,7 +636,7 @@ async function start() {
   function enterRoom(withSound) {
     if (mode !== 'intro') return;
     if (withSound) { sfx.initAudio(); sfx.resume(); sfx.start(); sfx.music(MUSIC.url); }
-    else { sfx.setMuted(true); muteBtn.setAttribute('aria-pressed', 'true'); }
+    else { sfx.setMuted(true); muteBtn.setAttribute('aria-pressed', 'true'); muteBtn.querySelector('.mstate').textContent = 'Off'; }
     // wake the footage inside the tap, so phones allow it later, then hold it until the climb
     { const v = angelsFilm.video; const p = v.play(); if (p && p.then) p.then(() => { v.pause(); v.currentTime = 0; }).catch(() => {}); }
     $('intro').classList.add('gone');
@@ -862,6 +863,20 @@ async function start() {
   $('hub-next').addEventListener('click', () => hub.step(1));
   $('hub-go').addEventListener('click', () => openOption(hub.focus));
   $('quote').addEventListener('click', () => { if (mode === 'room') closeRoom(); if (!holoOpen) openHolo('quote'); });
+  $('quote2').addEventListener('click', () => { closeMenu(); if (mode === 'room') closeRoom(); if (!holoOpen) openHolo('quote'); });
+  // the one menu: back to the room, all apps, swipe mode, sound
+  const moreBtn = $('more'), hudMenu = $('hudmenu');
+  function closeMenu() { hudMenu.hidden = true; moreBtn.setAttribute('aria-expanded', 'false'); }
+  moreBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const open = hudMenu.hidden;
+    hudMenu.hidden = !open; moreBtn.setAttribute('aria-expanded', String(open));
+    sfx.tick(0.5);
+  });
+  document.addEventListener('pointerdown', (e) => { if (!hudMenu.hidden && !e.target.closest('#hudmenu, #more')) closeMenu(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu(); });
+  $('allapps').addEventListener('click', () => { closeMenu(); if (mode === 'room') closeRoom(); if (!holoOpen) openHolo('apps'); });
+  ['menu', 'mute'].forEach((id) => $(id).addEventListener('click', () => { if (id === 'menu') closeMenu(); }));
   $('skip').addEventListener('click', () => openHolo('apps'));
   // jump straight to one app's landing, from the room or the stairs
   function seeApp(id) {
