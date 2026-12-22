@@ -32,10 +32,10 @@ function cardTexture(o, i, n) {
   const g = c.getContext('2d');
   g.scale(SC, SC);
   const W = 640, H = 400;
-  const INK = '#1d2228', SOFT = '#5b646e', FAINT = 'rgba(29,34,40,0.35)', ACC = '#0a9cc2';
+  const INK = '#0c0f13', SOFT = '#262d35', FAINT = 'rgba(12,15,19,0.45)', ACC = '#00789a';
   // a fine glazed inset line, like the edge of a tile
   const rr = (x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
-  g.lineWidth = 2; g.strokeStyle = 'rgba(20,26,32,0.10)'; rr(22, 22, W - 44, H - 44, 26); g.stroke();
+  g.lineWidth = 2; g.strokeStyle = 'rgba(20,26,32,0.16)'; rr(22, 22, W - 44, H - 44, 26); g.stroke();
   // index and a row of ticks
   g.fillStyle = SOFT;
   g.font = '600 24px ui-monospace, Menlo, Consolas, monospace';
@@ -59,8 +59,8 @@ function cardTexture(o, i, n) {
   g.font = '600 56px "Helvetica Neue", Inter, Arial, sans-serif';
   g.fillText(o.name, 152, 216);
   g.fillStyle = SOFT;
-  g.font = '400 28px "Helvetica Neue", Inter, Arial, sans-serif';
-  g.fillText(o.line, 154, 260);
+  g.font = '500 30px "Helvetica Neue", Inter, Arial, sans-serif';
+  g.fillText(o.line, 154, 262);
   // a short cyan rule and the call to action
   g.fillStyle = ACC; g.fillRect(48, H - 66, 46, 4);
   g.font = '600 22px ui-monospace, Menlo, Consolas, monospace';
@@ -279,15 +279,24 @@ export function makeHub(renderer, tier, font) {
   tileGeo.translate(0, 0, -CD / 2);
   tileGeo.computeVertexNormals();
   const faceGeo = new THREE.PlaneGeometry(CW, CH);
+  // the glaze is painted into a matcap so the room's lights and bloom never wash the tiles out:
+  // the flat face stays a soft white (kept below the bloom threshold), the rounded edges catch a highlight
+  const ceramicCap = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 256;
+    const g = c.getContext('2d');
+    const body = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+    body.addColorStop(0, '#d9d7d2'); body.addColorStop(0.55, '#d2d0cb'); body.addColorStop(0.85, '#aeb2b6'); body.addColorStop(1, '#6f767d');
+    g.fillStyle = body; g.fillRect(0, 0, 256, 256);
+    const hi = g.createRadialGradient(92, 78, 0, 92, 78, 60);
+    hi.addColorStop(0, 'rgba(228,232,236,0.75)'); hi.addColorStop(1, 'rgba(228,232,236,0)');
+    g.fillStyle = hi; g.fillRect(0, 0, 256, 256);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  })();
   const cards = OPTIONS.map((o, i) => {
-    const body = new THREE.MeshPhysicalMaterial({
-      color: '#ece9e3', roughness: 0.26, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.06,
-      sheen: 0.2, sheenColor: new THREE.Color('#ffffff'), envMapIntensity: 1.6,
-      emissive: new THREE.Color('#fffaf3'), emissiveIntensity: 0.05,
-      transparent: true, opacity: 1,
-    });
-    const ink = new THREE.MeshPhysicalMaterial({
-      map: cardTexture(o, i, OPTIONS.length), transparent: true, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.06,
+    const body = new THREE.MeshMatcapMaterial({ matcap: ceramicCap, color: '#ffffff', transparent: true, opacity: 1 });
+    const ink = new THREE.MeshBasicMaterial({
+      map: cardTexture(o, i, OPTIONS.length), transparent: true,
       depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
     });
     const m = new THREE.Mesh(tileGeo, body);
@@ -415,8 +424,8 @@ export function makeHub(renderer, tier, font) {
         const e = u.show * u.show * (3 - 2 * u.show);
         m.visible = u.show > 0.01;
         m.scale.set(s, s * Math.max(0.02, e), s);
-        u.body.opacity = e; u.ink.opacity = e * (0.7 + 0.3 * u.focus);
-        u.body.emissiveIntensity = 0.04 + 0.08 * u.focus;
+        u.body.opacity = e; u.ink.opacity = e;
+        u.body.color.setScalar(0.86 + 0.14 * u.focus);
       });
       // camera: a slow breath, a little parallax, and the dive when a card opens
       pointer.x = damp(pointer.x, pointer.tx, 3, dt);
