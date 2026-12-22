@@ -8,8 +8,8 @@ export const W = 3.4; // stair width
 export const RUN = 0.38;
 export const RISE = 0.22;
 const FLIGHTS = [16, 24, 24, 24, 24, 30];
-export const LANDING_IDS = ['career', 'mayor', 'fsu', 'lobola', 'podium', 'summit'];
-const TURNS = [0.42, -0.5, 0.46, -0.42, 0.36, 0];
+export const LANDING_IDS = ['career', 'mayor', 'fsu', 'lobola', 'podium', 'camcat', 'summit'];
+const TURNS = [0.42, -0.5, 0.46, -0.42, 0.36, -0.44, 0];
 const LH = 2.7; // half the walk across a landing
 
 // ---------- tiny noise ----------
@@ -374,7 +374,7 @@ export function buildStairs(scene, path, tex, tier) {
   addInstanced(slabGeos, slabMats, mat);
   addInstanced(postGeos, postMats, mat);
 
-  // plinths for the five finds
+  // plinths for the six finds
   const plinthGeo = makePlinth();
   path.landings.forEach((L) => {
     if (L.top) return;

@@ -9,7 +9,7 @@ import { APPS, ORDER, MUSIC, mailto } from './apps.js';
 import { buildPath, buildStairs, sampleAt, RISE, W as STAIR_W } from './stairs.js';
 const W_HALF = STAIR_W / 2;
 import { makeSky, makeClouds, makeMotes, makeBirds } from './sky.js';
-import { compass, meter, fsu, cow, mic, loadModels } from './artifacts.js';
+import { compass, meter, fsu, cow, mic, camera as cameraRelic, loadModels } from './artifacts.js';
 import { makePost } from './post.js';
 import { makeStorm } from './storm.js';
 import { makeRain } from './rain.js';
@@ -215,8 +215,8 @@ async function start() {
   const stormLit = new THREE.Color('#5b5260'), stormShade = new THREE.Color('#1c1820'), stormSun = new THREE.Color('#9a8cc0');
   const birds = makeBirds(scene, new THREE.Vector3(summit.center.x, seaY, summit.center.z));
 
-  // ---------- the five finds ----------
-  const makers = { career: compass, mayor: meter, fsu, lobola: cow, podium: mic };
+  // ---------- the six finds ----------
+  const makers = { career: compass, mayor: meter, fsu, lobola: cow, podium: mic, camcat: cameraRelic };
   const finds = {};
   path.landings.forEach((L) => {
     if (L.top) return;
@@ -739,7 +739,6 @@ async function start() {
     }
     openHolo(o.id);
   }
-  const appList = () => ORDER.map((k) => APPS[k]).map((a) => `<li><small>${a.no}</small><div><b>${a.name}</b><br><span>${a.line}</span></div></li>`).join('');
   let holoPrev = null;
   function openHolo(id) {
     holoOpen = true;
@@ -822,10 +821,11 @@ async function start() {
         <p class="note">This opens your email app with your request to Fred@vaib.co.za.</p>`;
     } else if (id === 'about') {
       $('holo-over').textContent = 'About';
-      $('holo-title').textContent = 'vaib';
-      body.innerHTML = `<p class="t">vaib is where we build AI apps that do real work. Five of them are on the stairway, each one waiting on its own landing.</p>
-        <ul class="apps">${appList()}</ul>
-        <div class="row"><button class="hgo" type="button" data-go="stairs">Climb to them</button><button class="hgo ghost" type="button" data-go="build">Ask for one</button></div>`;
+      $('holo-title').textContent = 'Built by builders';
+      body.innerHTML = `<p class="t">vaib is made by people who build AI platforms.</p>
+        <p class="t">We don't believe AI will mean fewer builders. We believe it will mean far more, because now anyone can build, and everyone should.</p>
+        <p class="t">We made this site to show you what we're building. If you'd like us to build with you, send us a message.</p>
+        <div class="row"><button class="hgo" type="button" data-go="contact">Send us a message</button><button class="hgo ghost" type="button" data-go="stairs">See what we build</button></div>`;
     } else if (id === 'contact') {
       $('holo-over').textContent = 'Contact';
       $('holo-title').textContent = 'Talk to us';
@@ -891,6 +891,7 @@ async function start() {
   ['menu', 'mute'].forEach((id) => $(id).addEventListener('click', () => { if (id === 'menu') closeMenu(); }));
   $('skip').addEventListener('click', () => openHolo('apps'));
   // jump straight to one app's landing, from the room or the stairs
+  if (qs.has("dbg")) window.__seeApp = (id) => seeApp(id);
   function seeApp(id) {
     const L = path.landings.find((l) => l.id === id);
     closeHolo();
@@ -901,6 +902,7 @@ async function start() {
       glide = 0; uT = L.u;
       look.yaw = 0; look.pitch = 0; recenter = true;
       frameCamera.still = 1; frameCamera.cap = 1;
+      introK = 1; // no drift-in from behind: arrive standing at the relic
     };
     if (hubOn) {
       u = uT = L.u; prevU = u;
@@ -1186,7 +1188,7 @@ async function start() {
     const yawRate = dragging && !locked ? 8 : Math.max(lerp(2.6, 1.6, walkK), (frameCamera.cap || 0) * 3.4);
     yaw += wrap(yawT - yaw) * (1 - Math.exp(-yawRate * dt));
     pitch = damp(pitch, pitchT, 3.2, dt);
-    if (qs.has('dbg')) window.__dbg = { u, uT, cap: cap.id, wf, yaw, yawT, nearD, look: look.yaw, still: frameCamera.still, capK: frameCamera.cap };
+    if (qs.has("dbg")) window.__dbg = { cam: camera.position.toArray().map((v) => +v.toFixed(2)), rot: [camera.rotation.x, camera.rotation.y].map((v) => +v.toFixed(2)), fov: camera.fov, eye: eye.toArray().map((v) => +v.toFixed(2)), pitch, ik: introK, u, uT, cap: cap.id, wf, yaw, yawT, nearD, look: look.yaw, still: frameCamera.still, capK: frameCamera.cap };
     const rollT = -wrap(yawT - yaw) * 0.05 + gust * 0.004 + Math.sin(ph * 0.5) * 0.003 * walkK;
     roll = damp(roll, rollT, 3, dt);
 

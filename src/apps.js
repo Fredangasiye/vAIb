@@ -1,4 +1,4 @@
-// The five finds on the stairway, in the order you meet them.
+// The six finds on the stairway, in the order you meet them.
 export const FRED_EMAIL = 'Fred@vaib.co.za';
 
 export const APPS = {
@@ -66,6 +66,18 @@ export const APPS = {
     url: 'https://podium-speaking-trainer.vercel.app',
     tryLabel: 'Try it',
   },
+  camcat: {
+    no: '06',
+    name: 'Camera cat',
+    kind: 'Photographer site',
+    tagline: 'Photos with a little purr.',
+    line: 'Photos with a little purr',
+    pitch:
+      'A playful site for a young photographer, hosted by Pixel, her white cat. Browse the work, see what a shoot costs and book a session, with Pixel showing you around.',
+    feats: ['Portfolio with a cat for a guide', 'Packages and booking', 'Cosy, playful 3D touches'],
+    url: 'https://camera-cat.vercel.app',
+    tryLabel: 'Try it',
+  },
 };
 
 // The climb's music. To use your own song, put it at public/music/heaven.mp3
@@ -75,7 +87,7 @@ export const MUSIC = {
   credit: '',
 };
 
-export const ORDER = ['career', 'mayor', 'fsu', 'lobola', 'podium'];
+export const ORDER = ['career', 'mayor', 'fsu', 'lobola', 'podium', 'camcat'];
 
 export function mailto(subject, body = '') {
   return `mailto:${FRED_EMAIL}?subject=${encodeURIComponent(subject)}${body ? `&body=${encodeURIComponent(body)}` : ''}`;

@@ -3,7 +3,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { MarchingCubes } from 'three/examples/jsm/objects/MarchingCubes.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
-// The five finds. Each is a small real object that hovers over its plinth.
+// The six finds. Each is a small real object that hovers over its plinth.
 const M = {
   brass: () => new THREE.MeshStandardMaterial({ color: '#c9a15a', metalness: 1, roughness: 0.27 }),
   darkBrass: () => new THREE.MeshStandardMaterial({ color: '#8a6a36', metalness: 1, roughness: 0.4 }),
@@ -591,5 +591,96 @@ export function mic() {
       }
     },
     poke() { hop = 1; },
+  };
+}
+
+// Camera cat: an old rangefinder camera in black leather and chrome, with a little white cat on top
+export function camera() {
+  const { group, holder, hit } = base('camcat');
+  const body = new THREE.Group();
+  holder.add(body);
+  const chrome = new THREE.MeshPhysicalMaterial({ color: '#d9dce0', metalness: 1, roughness: 0.18, clearcoat: 0.7, clearcoatRoughness: 0.12 });
+  const satin = new THREE.MeshStandardMaterial({ color: '#a9adb3', metalness: 1, roughness: 0.38 });
+  const leatherTex = canvasTex(256, 256, (c, w, h) => {
+    c.fillStyle = '#1b1b1d'; c.fillRect(0, 0, w, h);
+    for (let i = 0; i < 5000; i++) { c.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.35)'; c.fillRect(Math.random() * w, Math.random() * h, 1.6, 1.6); }
+  });
+  leatherTex.wrapS = leatherTex.wrapT = THREE.RepeatWrapping; leatherTex.repeat.set(3, 2);
+  const leather = new THREE.MeshStandardMaterial({ color: '#ffffff', map: leatherTex, roughness: 0.75, metalness: 0.05 });
+  const black = new THREE.MeshPhysicalMaterial({ color: '#0f0f11', metalness: 0.2, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.1 });
+  const glassM = new THREE.MeshPhysicalMaterial({ color: '#1a2230', metalness: 0.1, roughness: 0.02, clearcoat: 1, envMapIntensity: 2.4 });
+  const W = 0.56, H = 0.3, D = 0.15;
+  // the leather body and the chrome top and bottom plates
+  const shell = new THREE.Mesh(new RoundedBoxGeometry(W, H * 0.62, D, 4, 0.035), leather);
+  shell.castShadow = true; body.add(shell);
+  const topPlate = new THREE.Mesh(new RoundedBoxGeometry(W, H * 0.3, D * 1.02, 4, 0.03), chrome);
+  topPlate.position.y = H * 0.46; topPlate.castShadow = true; body.add(topPlate);
+  const botPlate = new THREE.Mesh(new RoundedBoxGeometry(W, H * 0.1, D * 1.02, 3, 0.02), chrome);
+  botPlate.position.y = -H * 0.36; body.add(botPlate);
+  // the lens: stepped chrome rings, a knurled focus ring and dark glass
+  const lens = new THREE.Group();
+  lens.rotation.x = Math.PI / 2; lens.position.set(-0.02, 0.0, D / 2);
+  body.add(lens);
+  const ring = (r0, r1, len, y, mat) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, len, 64), mat); m.position.y = y; m.castShadow = true; lens.add(m); return m; };
+  ring(0.105, 0.1, 0.03, 0.015, chrome);
+  ring(0.088, 0.088, 0.05, 0.055, black);
+  for (let i = 0; i < 24; i++) { const k = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.045, 0.01), satin); const a = (i / 24) * Math.PI * 2; k.position.set(Math.cos(a) * 0.09, 0.055, Math.sin(a) * 0.09); k.rotation.y = -a; lens.add(k); }
+  ring(0.08, 0.075, 0.04, 0.1, chrome);
+  ring(0.07, 0.07, 0.012, 0.126, black);
+  const glass = new THREE.Mesh(new THREE.SphereGeometry(0.066, 48, 24, 0, Math.PI * 2, 0, Math.PI * 0.32), glassM);
+  glass.position.y = 0.098; lens.add(glass);
+  // viewfinder windows and the rangefinder window on the top plate
+  const win = (x, w) => { const m = new THREE.Mesh(new RoundedBoxGeometry(w, 0.05, 0.01, 2, 0.008), glassM); m.position.set(x, H * 0.46, D / 2 + 0.006); body.add(m); };
+  win(0.17, 0.09); win(-0.19, 0.05);
+  // shutter button, speed dial, advance lever, rewind knob
+  const cyl = (r, h, x, y, z, mat) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 40), mat); m.position.set(x, y, z); m.castShadow = true; body.add(m); return m; };
+  const topY = H * 0.46 + H * 0.15;
+  cyl(0.045, 0.03, 0.15, topY + 0.015, 0, chrome);
+  const shutter = cyl(0.014, 0.03, 0.15, topY + 0.045, 0, chrome);
+  cyl(0.04, 0.035, -0.2, topY + 0.017, 0, satin);
+  const lever = new THREE.Mesh(new RoundedBoxGeometry(0.16, 0.008, 0.03, 2, 0.004), chrome);
+  lever.position.set(0.21, topY + 0.004, -0.03); lever.rotation.y = 0.5; body.add(lever);
+  // strap lugs
+  for (const s of [-1, 1]) { const lug = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.005, 8, 20), chrome); lug.position.set(s * (W / 2 + 0.006), H * 0.3, 0); lug.rotation.y = Math.PI / 2; body.add(lug); }
+  // Pixel, a small white cat curled on the top plate
+  const fur = new THREE.MeshPhysicalMaterial({ color: '#f4f2ee', roughness: 0.85, sheen: 1, sheenColor: '#ffffff', sheenRoughness: 0.5 });
+  const cat = new THREE.Group();
+  cat.position.set(-0.05, topY, -0.005);
+  body.add(cat);
+  const blob = (r, sx, sy, sz, x, y, z) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 32, 20), fur); m.scale.set(sx, sy, sz); m.position.set(x, y, z); m.castShadow = true; cat.add(m); return m; };
+  blob(0.075, 1.35, 0.72, 0.9, 0, 0.05, 0);
+  const headG = new THREE.Group(); headG.position.set(0.085, 0.095, 0.02); cat.add(headG);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.05, 32, 20), fur); head.scale.set(1, 0.92, 0.95); head.castShadow = true; headG.add(head);
+  for (const s of [-1, 1]) {
+    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.04, 16), fur); ear.position.set(s * 0.004 - 0.005, 0.052, s * 0.026); ear.rotation.x = s * 0.35; headG.add(ear);
+    const inner = new THREE.Mesh(new THREE.ConeGeometry(0.01, 0.026, 12), new THREE.MeshStandardMaterial({ color: '#e9b8b4', roughness: 0.8 })); inner.position.set(0.006, 0.05, s * 0.026); inner.rotation.x = s * 0.35; headG.add(inner);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.008, 16, 10), new THREE.MeshPhysicalMaterial({ color: '#3a6e8a', roughness: 0.1, clearcoat: 1 })); eye.position.set(0.042, 0.01, s * 0.019); headG.add(eye);
+  }
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.006, 12, 8), new THREE.MeshStandardMaterial({ color: '#d99a98', roughness: 0.6 })); nose.position.set(0.05, -0.006, 0); headG.add(nose);
+  const tail = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.014, 10, 32, Math.PI * 1.1), fur); tail.rotation.x = Math.PI / 2; tail.position.set(-0.02, 0.02, 0.01); cat.add(tail);
+  // the flash of a picture being taken
+  const flash = glowSprite('255,255,255', 0.9, 0);
+  flash.position.set(-0.02, 0, D / 2 + 0.15); body.add(flash);
+  const S = 1.5;
+  body.scale.setScalar(S);
+  const CAM_Y = -0.456 + H * 0.41 * S; // its base plate rests on the stone
+  body.position.y = CAM_Y;
+  body.rotation.x = -0.06;
+  holder.add(glowSprite('235,238,242', 1.8, 0.24));
+  let snap = 0;
+  return {
+    id: 'camcat', group, hit, holder, stands: true,
+    update(t, dt) {
+      body.rotation.y = Math.sin(t * 0.3) * 0.32;
+      headG.rotation.y = Math.sin(t * 0.7) * 0.25;
+      headG.rotation.z = Math.sin(t * 0.45 + 1) * 0.08;
+      tail.rotation.z = Math.sin(t * 1.3) * 0.18;
+      if (snap > 0) {
+        snap = Math.max(0, snap - dt * 2.2);
+        flash.material.opacity = snap * snap;
+        shutter.position.y = topY + 0.045 - (snap > 0.75 ? 0.01 : 0);
+      }
+    },
+    poke() { snap = 1; },
   };
 }

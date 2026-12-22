@@ -313,3 +313,5 @@ h1, h2, h3, .wordmark, #holo h2, #vision-end h2 { font-family: var(--fd); }
 .tag { font-family: var(--fd); font-weight: 400; letter-spacing: -0.02em; }
 .feats li::before { background: rgba(235,236,238,.8); }
 .room-inner .btn.primary, .finale-inner .btn.primary { background: linear-gradient(180deg, #ffffff, #d6d7da); box-shadow: 0 1px 0 rgba(255,255,255,.7) inset, 0 10px 30px rgba(0,0,0,.35); }
+/* About: a short statement, the first line set larger */
+#holo p.t:first-child { font-family: var(--fd); font-size: 19px; line-height: 1.4; color: rgba(245,245,247,.95); letter-spacing: -0.01em; }

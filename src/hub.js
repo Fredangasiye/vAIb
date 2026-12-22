@@ -20,7 +20,7 @@ const GREY = new THREE.Color('#c4c7cb');
 const SILVER = new THREE.Color('#ececee');
 
 export const OPTIONS = [
-  { id: 'stairs', name: 'The Stairway', line: 'Climb to our five apps', icon: 'stairs' },
+  { id: 'stairs', name: 'The Stairway', line: 'Climb to our six apps', icon: 'stairs' },
   { id: 'about', name: 'About', line: 'What vaib is', icon: 'about' },
   { id: 'build', name: 'Build with us', line: 'Tell us your idea', icon: 'spark' },
   { id: 'contact', name: 'Contact', line: 'Talk to us', icon: 'mail' },
@@ -293,6 +293,15 @@ export function makeHub(renderer, tier, font) {
     const hi = g.createRadialGradient(92, 78, 0, 92, 78, 60);
     hi.addColorStop(0, 'rgba(228,232,236,0.75)'); hi.addColorStop(1, 'rgba(228,232,236,0)');
     g.fillStyle = hi; g.fillRect(0, 0, 256, 256);
+    // a glossy glaze: the rim (the tile's bevelled edges) mirrors a dark room with two bright softboxes,
+    // so the edges flash and sparkle while the flat face stays calm
+    g.save(); g.beginPath(); g.arc(128, 128, 128, 0, Math.PI * 2); g.arc(128, 128, 104, 0, Math.PI * 2, true); g.clip();
+    g.fillStyle = 'rgba(40,44,50,0.55)'; g.fillRect(0, 0, 256, 256);
+    const box = (a0, a1, col) => { g.beginPath(); g.arc(128, 128, 127, a0, a1); g.arc(128, 128, 106, a1, a0, true); g.closePath(); g.fillStyle = col; g.fill(); };
+    box(Math.PI * 1.08, Math.PI * 1.42, 'rgba(255,255,255,0.98)');
+    box(Math.PI * 1.55, Math.PI * 1.68, 'rgba(255,255,255,0.85)');
+    box(Math.PI * 0.18, Math.PI * 0.3, 'rgba(235,240,245,0.6)');
+    g.restore();
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
     return t;
   })();
@@ -306,7 +315,24 @@ export function makeHub(renderer, tier, font) {
     const face = new THREE.Mesh(faceGeo, ink);
     face.position.z = CD / 2 + 0.026;
     m.add(face);
-    m.userData = { i, o, body, ink, focus: 0, show: 0 };
+    // the glaze on top: a soft reflection that slides across the face as the tile turns
+    const gloss = new THREE.ShaderMaterial({
+      uniforms: { uShift: { value: 0 }, uOp: { value: 1 } },
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `uniform float uShift; uniform float uOp; varying vec2 vUv;
+        void main(){
+          float d = vUv.x * 0.8 + vUv.y * 0.55 - uShift;
+          float band = exp(-pow(d / 0.08, 2.0)) * 0.13 + exp(-pow((d + 0.16) / 0.018, 2.0)) * 0.1;
+          float top = smoothstep(0.55, 1.0, vUv.y) * 0.035;
+          gl_FragColor = vec4(vec3(band + top) * uOp, 1.0);
+        }`,
+    });
+    const glaze = new THREE.Mesh(faceGeo, gloss);
+    glaze.position.z = CD / 2 + 0.03;
+    glaze.renderOrder = 4;
+    m.add(glaze);
+    m.userData = { i, o, body, ink, gloss, focus: 0, show: 0 };
     m.renderOrder = 2; face.renderOrder = 3;
     m.visible = false;
     scene.add(m);
@@ -428,6 +454,9 @@ export function makeHub(renderer, tier, font) {
         m.visible = u.show > 0.01;
         m.scale.set(s, s * Math.max(0.02, e), s);
         u.body.opacity = e; u.ink.opacity = e;
+        u.gloss.uniforms.uOp.value = e;
+        // the reflection slides with where the tile sits on the ring, and drifts a little on its own
+        u.gloss.uniforms.uShift.value = 1.12 + Math.sin(th) * 0.6 + Math.sin(t * 0.35 + i) * 0.06;
         u.body.color.setScalar(0.86 + 0.14 * u.focus);
       });
       // camera: a slow breath, a little parallax, and the dive when a card opens
