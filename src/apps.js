@@ -45,7 +45,6 @@ export const APPS = {
   lobola: {
     no: '04',
     name: 'My Lobola',
-    clip: '/media/calf-spin.mp4',
     kind: 'Culture · Consumer app',
     tagline: 'Paying too many cows?',
     line: 'Paying too many cows?',
@@ -55,19 +54,17 @@ export const APPS = {
     url: 'https://my-lobola.vercel.app',
     tryLabel: 'Try it',
   },
-  sharp: {
+  podium: {
     no: '05',
-    name: 'SharpPost',
-    clip: '/media/scroll-spin.mp4',
-    kind: 'AI marketing',
-    tagline: 'Your posts, written and posted.',
-    line: 'Your posts, written and posted',
+    name: 'Podium',
+    kind: 'Speaking coach',
+    tagline: 'Speak like you mean it.',
+    line: 'Daily training for your voice',
     pitch:
-      'An AI marketing assistant that writes posts in your brand voice, makes the pictures, and posts them for you on Facebook, Instagram and LinkedIn. A fresh news post is ready every morning.',
-    feats: ['Writes in your brand voice', 'An AI picture for every post', 'You approve, it posts'],
-    url: null,
-    tryLabel: 'Book a demo',
-    note: 'SharpPost is in private testing, so demos are by request.',
+      'A daily speaking trainer. Follow the day\'s plan, warm up with drills, record yourself and get a score, build a pitch, and grow your words, quotes and confidence one day at a time.',
+    feats: ['A daily plan with a streak', 'Record yourself and get a score', 'Pitch builder, words and quotes'],
+    url: 'https://podium-speaking-trainer.vercel.app',
+    tryLabel: 'Try it',
   },
 };
 
@@ -78,7 +75,7 @@ export const MUSIC = {
   credit: '',
 };
 
-export const ORDER = ['career', 'mayor', 'fsu', 'lobola', 'sharp'];
+export const ORDER = ['career', 'mayor', 'fsu', 'lobola', 'podium'];
 
 export function mailto(subject, body = '') {
   return `mailto:${FRED_EMAIL}?subject=${encodeURIComponent(subject)}${body ? `&body=${encodeURIComponent(body)}` : ''}`;

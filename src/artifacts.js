@@ -494,14 +494,6 @@ export function cow() {
   holder.add(spin);
   holder.add(glowSprite('255,190,90', 2.4, 0.5));
   let hop = 0;
-  bobParts('/models/calf.glb', { calf_gold: gold, eye_jet: new THREE.MeshPhysicalMaterial({ color: '#120c08', roughness: 0.1, clearcoat: 1 }) }, (P) => {
-    const calf = new THREE.Group();
-    Object.values(P).forEach((m) => calf.add(m));
-    calf.scale.setScalar(0.8);
-    calf.position.set(-0.07 * 0.8, -0.3 * 0.8, 0);
-    spin.remove(mesh);
-    spin.add(calf);
-  });
   return {
     id: 'lobola', group, hit, holder,
     update(t, dt, near) {
@@ -515,90 +507,64 @@ export function cow() {
   };
 }
 
-// ---------- 05 SharpPost: a scroll that unrolls, a message going out ----------
-export function plane() {
-  const { group, holder, hit } = base('sharp');
+// ---------- 05 Podium: an old stage microphone, chrome and black ----------
+export function mic() {
+  const { group, holder, hit } = base('podium');
   const body = new THREE.Group();
   holder.add(body);
-  const H = 0.44;
-  const paper = canvasTex(1024, 512, (c, w, h) => {
-    c.fillStyle = '#e9dcbc';
-    c.fillRect(0, 0, w, h);
-    for (let i = 0; i < 4000; i++) {
-      c.fillStyle = `rgba(120,90,50,${Math.random() * 0.06})`;
-      c.fillRect(Math.random() * w, Math.random() * h, 2, 2);
-    }
-    const g = c.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, 'rgba(110,80,40,0.25)');
-    g.addColorStop(0.12, 'rgba(110,80,40,0)');
-    g.addColorStop(0.88, 'rgba(110,80,40,0)');
-    g.addColorStop(1, 'rgba(110,80,40,0.25)');
-    c.fillStyle = g;
-    c.fillRect(0, 0, w, h);
-    c.strokeStyle = 'rgba(52,34,20,0.8)';
-    c.lineWidth = 4;
-    // lines of writing in an old hand
-    for (let row = 0; row < 8; row++) for (let col = 0; col < 18; col++) glyph(c, 80 + col * 48, 70 + row * 48, 26, row * 31 + col);
-    // a red wax seal
-    c.fillStyle = '#9b2a1f';
-    c.beginPath(); c.arc(w - 110, h - 90, 42, 0, Math.PI * 2); c.fill();
-    c.fillStyle = 'rgba(255,255,255,0.12)';
-    c.beginPath(); c.arc(w - 118, h - 98, 26, 0, Math.PI * 2); c.fill();
+  const chrome = new THREE.MeshPhysicalMaterial({ color: '#d4d7db', metalness: 1, roughness: 0.22, clearcoat: 0.6, clearcoatRoughness: 0.15 });
+  const black = new THREE.MeshPhysicalMaterial({ color: '#141416', metalness: 0.3, roughness: 0.35, clearcoat: 1, clearcoatRoughness: 0.12 });
+  // the grille: a fine woven mesh, dark between the wires
+  const mesh = canvasTex(512, 512, (c, w, h) => {
+    c.fillStyle = '#b9bdc2'; c.fillRect(0, 0, w, h);
+    c.fillStyle = '#2a2c30';
+    for (let y = 0; y < h; y += 8) for (let x = (y / 8) % 2 ? 4 : 0; x < w; x += 8) { c.beginPath(); c.arc(x, y, 2.4, 0, Math.PI * 2); c.fill(); }
   });
-  const sheetGeo = new THREE.PlaneGeometry(1, H, 40, 1);
-  const base0 = sheetGeo.attributes.position.array.slice();
-  const sheet = new THREE.Mesh(sheetGeo, new THREE.MeshStandardMaterial({ map: paper, roughness: 0.85, side: THREE.DoubleSide }));
-  sheet.castShadow = true;
-  body.add(sheet);
-  const rollers = [];
-  for (const sx of [-1, 1]) {
-    const r = new THREE.Group();
-    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, H + 0.02, 16), OLD.wood());
-    r.add(rod);
-    for (const sy of [-1, 1]) {
-      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.03, 14, 10), OLD.gold());
-      knob.position.y = sy * (H / 2 + 0.05);
-      knob.scale.y = 1.4;
-      r.add(knob);
-      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.06, 8), OLD.wood());
-      stem.position.y = sy * (H / 2 + 0.02);
-      r.add(stem);
-    }
-    body.add(r);
-    rollers.push(r);
+  mesh.wrapS = mesh.wrapT = THREE.RepeatWrapping; mesh.repeat.set(3, 2);
+  const grille = new THREE.MeshStandardMaterial({ color: '#ffffff', map: mesh, metalness: 0.9, roughness: 0.45 });
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.13, 48, 32), grille);
+  head.scale.set(1, 1.28, 1);
+  head.position.y = 0.42;
+  head.castShadow = true;
+  body.add(head);
+  // chrome bands around the head
+  for (const [y, r] of [[0.42, 0.133], [0.5, 0.112], [0.34, 0.112]]) {
+    const band = new THREE.Mesh(new THREE.TorusGeometry(r, 0.008, 10, 64), chrome);
+    band.rotation.x = Math.PI / 2; band.position.y = y;
+    body.add(band);
   }
-  holder.add(glowSprite('255,230,190', 1.8, 0.28));
-  let open = 0.6, ov = 0;
-  bobParts('/models/scroll.glb', { old_walnut: OLD.wood(), old_gold: OLD.gold() }, (P) => {
-    rollers.forEach((r, i) => {
-      r.clear();
-      [P.roller_rod, P.roller_knobs].forEach((m) => m && r.add(i ? m.clone() : m));
-    });
-  });
+  const spine = new THREE.Mesh(new THREE.TorusGeometry(0.168, 0.009, 10, 64, Math.PI), chrome);
+  spine.position.y = 0.42; spine.rotation.z = Math.PI / 2; spine.scale.y = 1.28;
+  body.add(spine);
+  // neck, swivel yoke and the black handle
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.06, 0.08, 32), chrome);
+  neck.position.y = 0.25; body.add(neck);
+  const yoke = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.012, 10, 40, Math.PI), chrome);
+  yoke.position.y = 0.2; yoke.rotation.z = Math.PI; body.add(yoke);
+  const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.18, 20), black);
+  knob.rotation.z = Math.PI / 2; knob.position.y = 0.2; body.add(knob);
+  // the stand: a pole on a heavy round foot
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.34, 16), chrome);
+  pole.position.y = 0.02; body.add(pole);
+  const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.05, 20), black);
+  collar.position.y = 0.17; body.add(collar);
+  const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.17, 0.04, 48), black);
+  foot.position.y = -0.17; foot.castShadow = true; body.add(foot);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.165, 0.006, 8, 64), chrome);
+  rim.rotation.x = Math.PI / 2; rim.position.y = -0.15; body.add(rim);
+  body.position.y = -0.08;
+  holder.add(glowSprite('235,238,242', 1.8, 0.28));
+  let hop = 0;
   return {
-    id: 'sharp', group, hit, holder,
+    id: 'podium', group, hit, holder,
     update(t, dt) {
-      // it breathes open and closed a little, as if being read
-      const target = 0.62 + Math.sin(t * 0.5) * 0.1;
-      ov += ((target - open) * 5 - ov * 2) * dt;
-      open += ov * dt;
-      const w = Math.max(0.12, open);
-      const p = sheetGeo.attributes.position;
-      for (let i = 0; i < p.count; i++) {
-        const x0 = base0[i * 3];
-        const x = x0 * w;
-        p.setX(i, x);
-        p.setZ(i, Math.sin((x0 + 0.5) * Math.PI * 3 + t * 0.8) * 0.012);
+      body.rotation.y = -0.4 + Math.sin(t * 0.3) * 0.5;
+      if (hop > 0) {
+        hop = Math.max(0, hop - dt * 1.8);
+        body.position.y = -0.08 + Math.sin((1 - hop) * Math.PI) * 0.14;
+        head.rotation.z = Math.sin((1 - hop) * Math.PI * 3) * 0.06 * hop;
       }
-      p.needsUpdate = true;
-      sheetGeo.computeVertexNormals();
-      paper.repeat.x = 1;
-      rollers[0].position.x = -w / 2 - 0.02;
-      rollers[1].position.x = w / 2 + 0.02;
-      rollers.forEach((r, i) => (r.rotation.y = (i ? -1 : 1) * open * 6));
-      body.rotation.y = Math.sin(t * 0.3) * 0.25;
-      body.rotation.z = Math.sin(t * 0.45) * 0.04;
     },
-    poke() { ov -= 1.5; },
+    poke() { hop = 1; },
   };
 }

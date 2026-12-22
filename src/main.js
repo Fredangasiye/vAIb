@@ -4,7 +4,7 @@ import { APPS, ORDER, MUSIC, mailto } from './apps.js';
 import { buildPath, buildStairs, sampleAt, RISE, W as STAIR_W } from './stairs.js';
 const W_HALF = STAIR_W / 2;
 import { makeSky, makeClouds, makeMotes, makeBirds } from './sky.js';
-import { compass, meter, fsu, cow, plane, loadModels } from './artifacts.js';
+import { compass, meter, fsu, cow, mic, loadModels } from './artifacts.js';
 import { makePost } from './post.js';
 import { makeStorm } from './storm.js';
 import { makeRain } from './rain.js';
@@ -211,7 +211,7 @@ async function start() {
   const birds = makeBirds(scene, new THREE.Vector3(summit.center.x, seaY, summit.center.z));
 
   // ---------- the five finds ----------
-  const makers = { career: compass, mayor: meter, fsu, lobola: cow, sharp: plane };
+  const makers = { career: compass, mayor: meter, fsu, lobola: cow, podium: mic };
   const finds = {};
   path.landings.forEach((L) => {
     if (L.top) return;
