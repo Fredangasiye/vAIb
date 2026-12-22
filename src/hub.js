@@ -15,6 +15,9 @@ const lerp = THREE.MathUtils.lerp;
 const damp = (a, b, r, dt) => lerp(a, b, 1 - Math.exp(-r * dt));
 const CYAN = new THREE.Color('#38e1ff');
 const ICE = new THREE.Color('#dff6ff');
+// the room's theme is black and grey; only the vAIb word keeps its blue
+const GREY = new THREE.Color('#c4c7cb');
+const SILVER = new THREE.Color('#ececee');
 
 export const OPTIONS = [
   { id: 'stairs', name: 'The Stairway', line: 'Climb to our five apps', icon: 'stairs' },
@@ -32,7 +35,7 @@ function cardTexture(o, i, n) {
   const g = c.getContext('2d');
   g.scale(SC, SC);
   const W = 640, H = 400;
-  const INK = '#0c0f13', SOFT = '#262d35', FAINT = 'rgba(12,15,19,0.45)', ACC = '#00789a';
+  const INK = '#0c0f13', SOFT = '#262d35', FAINT = 'rgba(12,15,19,0.45)', ACC = '#3c4248';
   // a fine glazed inset line, like the edge of a tile
   const rr = (x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
   g.lineWidth = 2; g.strokeStyle = 'rgba(20,26,32,0.16)'; rr(22, 22, W - 44, H - 44, 26); g.stroke();
@@ -87,7 +90,7 @@ function glowTex() {
 
 export function makeHub(renderer, tier, font) {
   const scene = new THREE.Scene();
-  const BG = new THREE.Color('#020509');
+  const BG = new THREE.Color('#050506');
   scene.background = BG;
   scene.fog = new THREE.FogExp2(BG, 0.05);
   const pmrem = new THREE.PMREMGenerator(renderer);
@@ -98,8 +101,8 @@ export function makeHub(renderer, tier, font) {
   const t0 = { v: 0 }; // time since the room came on, for the power-up
   const glow = glowTex();
 
-  scene.add(new THREE.HemisphereLight('#3a6d8f', '#020306', 0.5));
-  const key = new THREE.PointLight('#7fe9ff', 30, 14, 1.6);
+  scene.add(new THREE.HemisphereLight('#55585d', '#030303', 0.5));
+  const key = new THREE.PointLight('#e4e6e9', 30, 14, 1.6);
   key.position.set(0, 1.0, 1.5);
   scene.add(key);
 
@@ -152,10 +155,10 @@ export function makeHub(renderer, tier, font) {
   // ---- the dais it hovers over, rings and a beam of light ----
   const dais = new THREE.Group();
   dais.scale.setScalar(0.78);
-  const top = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.5, 0.22, 128), new THREE.MeshStandardMaterial({ color: '#0d141c', metalness: 0.9, roughness: 0.3 }));
+  const top = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.5, 0.22, 128), new THREE.MeshStandardMaterial({ color: '#121214', metalness: 0.9, roughness: 0.3 }));
   top.position.y = 0.11;
   dais.add(top);
-  const glowLine = new THREE.MeshBasicMaterial({ color: CYAN, toneMapped: false });
+  const glowLine = new THREE.MeshBasicMaterial({ color: GREY, toneMapped: false });
   const edge = new THREE.Mesh(new THREE.TorusGeometry(2.32, 0.02, 12, 256), glowLine);
   edge.rotation.x = Math.PI / 2; edge.position.y = 0.23;
   dais.add(edge);
@@ -165,7 +168,7 @@ export function makeHub(renderer, tier, font) {
   scene.add(dais);
   const rings = [];
   for (let i = 0; i < 3; i++) {
-    const r = new THREE.Mesh(new THREE.TorusGeometry(2.5 + i * 0.35, 0.01 + (i === 1 ? 0.008 : 0), 10, 320, i === 2 ? Math.PI * 1.4 : Math.PI * 2), new THREE.MeshBasicMaterial({ color: i === 1 ? ICE : CYAN, transparent: true, opacity: 0.8, toneMapped: false, depthWrite: false }));
+    const r = new THREE.Mesh(new THREE.TorusGeometry(2.5 + i * 0.35, 0.01 + (i === 1 ? 0.008 : 0), 10, 320, i === 2 ? Math.PI * 1.4 : Math.PI * 2), new THREE.MeshBasicMaterial({ color: i === 1 ? SILVER : GREY, transparent: true, opacity: 0.8, toneMapped: false, depthWrite: false }));
     r.position.y = WORD_Y + 0.55;
     r.userData.s = [0.15, -0.22, 0.31][i];
     r.rotation.x = Math.PI / 2 + [0.35, -0.25, 0.12][i];
@@ -181,7 +184,7 @@ export function makeHub(renderer, tier, font) {
         float e1 = clamp(1.0 - abs(dot(normalize(vN), normalize(vV))), 0.0, 1.0); float edge = e1 * e1;
         float h = pow(clamp(1.0 - vUv.y, 0.0, 1.0), 1.6);
         float streak = 0.6 + 0.4 * sin(vUv.x * 60.0 + uT * 0.8) * sin(vUv.x * 23.0 - uT * 0.5);
-        gl_FragColor = vec4(vec3(0.25, 0.8, 1.0) * edge * h * streak * 0.5 * uPower, 1.0);
+        gl_FragColor = vec4(vec3(0.72, 0.74, 0.77) * edge * h * streak * 0.5 * uPower, 1.0);
       }`,
   });
   const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.15, 6.5, 96, 1, true), beamMat);
@@ -205,8 +208,8 @@ export function makeHub(renderer, tier, font) {
         float burst = exp(-b * b * 1.5) * exp(-uBurstT * 1.2);
         float c1 = (r - 2.45) * 30.0, c2 = (r - 2.8) * 40.0; float circ = exp(-c1 * c1) + exp(-c2 * c2) * 0.6;
         float spin = step(0.5, fract(atan(vW.z, vW.x) * 6.0 / 3.14159 + uT * 0.05));
-        vec3 col = vec3(0.012, 0.022, 0.035);
-        vec3 line = vec3(0.2, 0.82, 1.0);
+        vec3 col = vec3(0.018, 0.018, 0.02);
+        vec3 line = vec3(0.6, 0.62, 0.65);
         col += line * (g * fade * (0.32 + pulse * 1.2) + pulse * 0.25 * fade + circ * (0.5 + 0.5 * spin) * 0.9 + burst * 1.4) * uPower;
         gl_FragColor = vec4(col, 1.0);
         #include <fog_fragment>
@@ -224,7 +227,7 @@ export function makeHub(renderer, tier, font) {
 
 
   // ---- the chamber: a ring of light columns far off, a halo of light overhead ----
-  const colMat = new THREE.MeshBasicMaterial({ color: '#1a8fc0', transparent: true, opacity: 0.5, toneMapped: false, depthWrite: false });
+  const colMat = new THREE.MeshBasicMaterial({ color: '#66696e', transparent: true, opacity: 0.5, toneMapped: false, depthWrite: false });
   const N_COL = 40;
   const colGeo = new THREE.PlaneGeometry(0.14, 1);
   const cols = new THREE.InstancedMesh(colGeo, colMat, N_COL);
@@ -239,7 +242,7 @@ export function makeHub(renderer, tier, font) {
     cols.setMatrixAt(i, tmp.matrix);
   }
   scene.add(cols);
-  const crown = new THREE.Mesh(new THREE.TorusGeometry(22, 0.04, 6, 200), new THREE.MeshBasicMaterial({ color: '#2aa8d8', toneMapped: false }));
+  const crown = new THREE.Mesh(new THREE.TorusGeometry(22, 0.04, 6, 200), new THREE.MeshBasicMaterial({ color: '#7a7d82', toneMapped: false }));
   crown.rotation.x = Math.PI / 2; crown.position.y = 8.5;
   scene.add(crown);
 
@@ -261,7 +264,7 @@ export function makeHub(renderer, tier, font) {
       void main(){ vec3 p = position; p.y = mod(p.y + uT * (0.15 + seed * 0.3), 8.0); p.x += sin(uT * 0.3 + seed * 20.0) * 0.3;
         vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv;
         gl_PointSize = (2.0 + seed * 3.0) * uPx * (6.0 / -mv.z); vA = smoothstep(0.0, 1.0, p.y) * (1.0 - smoothstep(6.0, 8.0, p.y)) * (0.4 + 0.6 * fract(seed * 7.3)); }`,
-    fragmentShader: `uniform float uPower; varying float vA; void main(){ float d = length(gl_PointCoord - 0.5); gl_FragColor = vec4(vec3(0.5, 0.9, 1.0) * (1.0 - smoothstep(0.0, 0.5, d)) * vA * uPower, 1.0); }`,
+    fragmentShader: `uniform float uPower; varying float vA; void main(){ float d = length(gl_PointCoord - 0.5); gl_FragColor = vec4(vec3(0.85, 0.86, 0.88) * (1.0 - smoothstep(0.0, 0.5, d)) * vA * uPower, 1.0); }`,
   });
   scene.add(new THREE.Points(pGeo, pMat));
 
