@@ -225,3 +225,11 @@ body.at-top #cta, body.in-panel #cta { opacity: 0; pointer-events: none; }
 #vf-bg { object-fit: cover; filter: blur(28px) saturate(1.1) brightness(.8); transform: scale(1.15); }
 #vision-end .vcredit { margin: 16px 0 0; font-size: 11px; line-height: 1.5; color: rgba(255,255,255,.6); }
 #vision-end .vcredit a { color: rgba(255,255,255,.8); }
+
+/* the joke quote: stays until it is swiped (or clicked) away */
+#holo .joke-wrap { overflow: visible; }
+#holo .joke { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; padding: 14px 16px; margin: 8px -16px 10px; border: 1px solid rgba(95, 230, 255, .18); background: rgba(95, 230, 255, .05); will-change: transform; }
+#holo .joke:active { cursor: grabbing; }
+#holo .joke-hint { margin: 0 0 6px; font: 500 12px/1 var(--mono); letter-spacing: .18em; text-transform: uppercase; color: var(--dim); transition: opacity .3s; animation: jokehint 1.8s var(--ease) infinite; }
+#holo .joke-hint.off { opacity: 0; animation: none; }
+@keyframes jokehint { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(6px); } }

@@ -753,13 +753,52 @@ async function start() {
       const [qt, who] = Q[Math.floor(Math.random() * Q.length)];
       $('holo-over').textContent = 'Get a quote';
       $('holo-title').textContent = 'Here you go:';
-      body.innerHTML = `<blockquote class="joke">"${qt}"<cite>${who}</cite></blockquote><p class="kid" id="kid">Kidding. Let's get you a real one.</p>`;
+      body.innerHTML = `<div class="joke-wrap"><blockquote class="joke" id="joke">"${qt}"<cite>${who}</cite></blockquote></div>`
+        + `<p class="joke-hint" id="joke-hint">${coarse ? 'Swipe it away' : 'Drag or click it away'} <span aria-hidden="true">→</span></p>`
+        + `<p class="kid" id="kid">Kidding. Let's get you a real one.</p>`;
       sfx.tick(0.7);
-      let done = false;
+      // the quote stays until the visitor swipes it away (a click does it too with a mouse)
+      const jk = $('joke');
+      let done = false, drag = null;
       const go = () => { if (done || !holoOpen) return; done = true; openHolo('quote-form'); };
-      setTimeout(() => { const k = $('kid'); if (k && !done) { k.classList.add('on'); sfx.tick(0.6, true); } }, 1500);
-      setTimeout(go, 2900);
-      body.addEventListener('click', go, { once: true });
+      const fling = (dir) => {
+        if (jk.classList.contains('gone')) return;
+        jk.style.transition = 'transform .45s cubic-bezier(.4,0,.6,1), opacity .45s';
+        jk.style.transform = `translateX(${dir * 120}vw) rotate(${dir * 14}deg)`;
+        jk.style.opacity = '0';
+        jk.classList.add('gone');
+        $('joke-hint').classList.add('off');
+        sfx.whoosh(1.2, 0.18, dir > 0);
+        setTimeout(() => { const k = $('kid'); if (k && !done) { k.classList.add('on'); sfx.tick(0.6, true); } }, 300);
+        setTimeout(go, 1600);
+      };
+      jk.addEventListener('pointerdown', (e) => {
+        if (jk.classList.contains('gone')) return;
+        drag = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId, type: e.pointerType };
+        jk.setPointerCapture(e.pointerId);
+        jk.style.transition = 'none';
+      });
+      jk.addEventListener('pointermove', (e) => {
+        if (!drag || e.pointerId !== drag.id) return;
+        const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+        jk.style.transform = `translate(${dx}px, ${dy * 0.3}px) rotate(${dx * 0.04}deg)`;
+        jk.style.opacity = String(Math.max(0.35, 1 - Math.abs(dx) / 500));
+      });
+      const release = (e) => {
+        if (!drag || e.pointerId !== drag.id) return;
+        const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+        const v = Math.abs(dx) / Math.max(1, performance.now() - drag.t);
+        const type = drag.type; drag = null;
+        if (Math.abs(dx) > 70 || (v > 0.5 && Math.abs(dx) > 25)) return fling(Math.sign(dx));
+        if (dy < -90) return fling(1);
+        if (type === 'mouse' && Math.abs(dx) < 6 && Math.abs(dy) < 6) return fling(1);
+        jk.style.transition = 'transform .35s var(--ease), opacity .35s';
+        jk.style.transform = ''; jk.style.opacity = '';
+      };
+      jk.addEventListener('pointerup', release);
+      jk.addEventListener('pointercancel', release);
+      jk.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowRight') { e.preventDefault(); fling(1); } });
+      jk.tabIndex = 0;
     } else if (id === 'quote-form') {
       $('holo-over').textContent = 'Get a quote';
       $('holo-title').textContent = 'Tell us what you need';
