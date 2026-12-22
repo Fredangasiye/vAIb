@@ -25,35 +25,27 @@ export const OPTIONS = [
 ];
 
 function cardTexture(o, i, n) {
+  // the print on a white ceramic tile: graphite ink, one cyan accent, transparent elsewhere
   const c = document.createElement('canvas');
   const SC = 2; // draw at double size so the panels stay crisp up close
   c.width = 640 * SC; c.height = 400 * SC;
   const g = c.getContext('2d');
   g.scale(SC, SC);
-  const W = 640, H = 400, k = 26;
-  // glass body with cut corners
-  const body = () => {
-    g.beginPath();
-    g.moveTo(k, 6); g.lineTo(W - 6, 6); g.lineTo(W - 6, H - k); g.lineTo(W - k, H - 6); g.lineTo(6, H - 6); g.lineTo(6, k); g.closePath();
-  };
-  const grad = g.createLinearGradient(0, 0, 0, H);
-  grad.addColorStop(0, 'rgba(40,140,190,0.30)');
-  grad.addColorStop(1, 'rgba(10,40,70,0.18)');
-  body(); g.fillStyle = grad; g.fill();
-  g.lineWidth = 3; g.strokeStyle = 'rgba(120,230,255,0.75)'; body(); g.stroke();
-  // corner brackets
-  g.strokeStyle = 'rgba(210,250,255,1)'; g.lineWidth = 6;
-  const br = (x, y, dx, dy) => { g.beginPath(); g.moveTo(x + dx * 44, y); g.lineTo(x, y); g.lineTo(x, y + dy * 44); g.stroke(); };
-  br(W - 18, 18, -1, 1); br(18, H - 18, 1, -1);
+  const W = 640, H = 400;
+  const INK = '#1d2228', SOFT = '#5b646e', FAINT = 'rgba(29,34,40,0.35)', ACC = '#0a9cc2';
+  // a fine glazed inset line, like the edge of a tile
+  const rr = (x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
+  g.lineWidth = 2; g.strokeStyle = 'rgba(20,26,32,0.10)'; rr(22, 22, W - 44, H - 44, 26); g.stroke();
   // index and a row of ticks
-  g.fillStyle = 'rgba(140,235,255,0.95)';
-  g.font = '600 26px ui-monospace, Menlo, Consolas, monospace';
-  g.fillText(`${String(i + 1).padStart(2, '0')} / ${String(n).padStart(2, '0')}`, 44, 64);
-  for (let t = 0; t < 14; t++) g.fillRect(W - 60 - t * 14, 50, 6, t % 4 === 0 ? 18 : 10);
+  g.fillStyle = SOFT;
+  g.font = '600 24px ui-monospace, Menlo, Consolas, monospace';
+  g.fillText(`${String(i + 1).padStart(2, '0')} / ${String(n).padStart(2, '0')}`, 48, 70);
+  g.fillStyle = FAINT;
+  for (let t = 0; t < 14; t++) g.fillRect(W - 64 - t * 14, 54, 5, t % 4 === 0 ? 18 : 10);
   // the icon
   g.save();
-  g.translate(78, 196);
-  g.strokeStyle = 'rgba(225,250,255,1)'; g.lineWidth = 7; g.lineCap = 'round'; g.lineJoin = 'round';
+  g.translate(82, 200);
+  g.strokeStyle = INK; g.lineWidth = 6; g.lineCap = 'round'; g.lineJoin = 'round';
   g.beginPath();
   if (o.icon === 'stairs') { g.moveTo(-34, 34); g.lineTo(-14, 34); g.lineTo(-14, 14); g.lineTo(6, 14); g.lineTo(6, -6); g.lineTo(26, -6); g.lineTo(26, -26); g.lineTo(40, -26); }
   else if (o.icon === 'about') { g.arc(0, 0, 36, 0, Math.PI * 2); g.moveTo(0, -2); g.lineTo(0, 18); g.moveTo(0, -16); g.lineTo(0, -14); }
@@ -63,15 +55,16 @@ function cardTexture(o, i, n) {
   g.stroke();
   g.restore();
   // title and line
-  g.fillStyle = '#ffffff';
+  g.fillStyle = INK;
   g.font = '600 56px "Helvetica Neue", Inter, Arial, sans-serif';
-  g.fillText(o.name, 150, 214);
-  g.fillStyle = 'rgba(150,235,255,0.95)';
+  g.fillText(o.name, 152, 216);
+  g.fillStyle = SOFT;
   g.font = '400 28px "Helvetica Neue", Inter, Arial, sans-serif';
-  g.fillText(o.line, 152, 258);
-  g.font = '600 24px ui-monospace, Menlo, Consolas, monospace';
-  g.fillStyle = 'rgba(200,248,255,0.9)';
-  g.fillText('TAP TO ENTER  ›', W - 270, H - 44);
+  g.fillText(o.line, 154, 260);
+  // a short cyan rule and the call to action
+  g.fillStyle = ACC; g.fillRect(48, H - 66, 46, 4);
+  g.font = '600 22px ui-monospace, Menlo, Consolas, monospace';
+  g.fillText('TAP TO ENTER  \u203a', W - 262, H - 52);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
@@ -274,31 +267,36 @@ export function makeHub(renderer, tier, font) {
 
   // ---- the ways in: glass cards turning around the word ----
   const R = 5.6, CARD_Y = 0.95;
+  // white ceramic tiles: a soft rounded slab with a glossy glaze, the words printed on its face
+  const CW = 2.1, CH = 1.31, CR = 0.14, CD = 0.05;
+  const tileShape = new THREE.Shape();
+  tileShape.moveTo(-CW / 2 + CR, -CH / 2);
+  tileShape.lineTo(CW / 2 - CR, -CH / 2); tileShape.quadraticCurveTo(CW / 2, -CH / 2, CW / 2, -CH / 2 + CR);
+  tileShape.lineTo(CW / 2, CH / 2 - CR); tileShape.quadraticCurveTo(CW / 2, CH / 2, CW / 2 - CR, CH / 2);
+  tileShape.lineTo(-CW / 2 + CR, CH / 2); tileShape.quadraticCurveTo(-CW / 2, CH / 2, -CW / 2, CH / 2 - CR);
+  tileShape.lineTo(-CW / 2, -CH / 2 + CR); tileShape.quadraticCurveTo(-CW / 2, -CH / 2, -CW / 2 + CR, -CH / 2);
+  const tileGeo = new THREE.ExtrudeGeometry(tileShape, { depth: CD, bevelEnabled: true, bevelThickness: 0.025, bevelSize: 0.025, bevelSegments: 5, curveSegments: 10 });
+  tileGeo.translate(0, 0, -CD / 2);
+  tileGeo.computeVertexNormals();
+  const faceGeo = new THREE.PlaneGeometry(CW, CH);
   const cards = OPTIONS.map((o, i) => {
-    const mat = new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-      uniforms: { uTex: { value: cardTexture(o, i, OPTIONS.length) }, uT: { value: 0 }, uFocus: { value: 0 }, uShow: { value: 0 }, uSeed: { value: i * 3.7 } },
-      vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
-      fragmentShader: `uniform sampler2D uTex; uniform float uT, uFocus, uShow, uSeed; varying vec2 vUv;
-        float hash(float n){ return fract(sin(n) * 43758.5453); }
-        void main(){
-          vec2 uv = vUv;
-          // a holographic shiver now and then
-          float glitch = step(0.985, hash(floor(uT * 12.0) + uSeed)) * (1.0 - uFocus * 0.6);
-          uv.x += glitch * (hash(floor(uv.y * 30.0) + uT) - 0.5) * 0.04;
-          vec4 c = texture2D(uTex, uv);
-          float scan = 0.82 + 0.18 * sin(vUv.y * 300.0 - uT * 6.0);
-          float sw = (vUv.y - fract(uT * 0.35 + uSeed)) * 10.0; float sweep = exp(-sw * sw) * 0.6;
-          float a = c.a * (0.38 + 0.62 * uFocus);
-          vec3 col = c.rgb * scan * (1.0 + sweep * uFocus) * a;
-          // unfold from the middle line when it appears
-          float open = step(abs(vUv.y - 0.5), uShow * 0.5);
-          gl_FragColor = vec4(col * open * smoothstep(0.0, 0.3, uShow), 1.0);
-        }`,
+    const body = new THREE.MeshPhysicalMaterial({
+      color: '#ece9e3', roughness: 0.26, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.06,
+      sheen: 0.2, sheenColor: new THREE.Color('#ffffff'), envMapIntensity: 1.6,
+      emissive: new THREE.Color('#fffaf3'), emissiveIntensity: 0.05,
+      transparent: true, opacity: 1,
     });
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 1.31), mat);
-    m.userData = { i, o, mat };
-    m.renderOrder = 2;
+    const ink = new THREE.MeshPhysicalMaterial({
+      map: cardTexture(o, i, OPTIONS.length), transparent: true, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.06,
+      depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+    });
+    const m = new THREE.Mesh(tileGeo, body);
+    const face = new THREE.Mesh(faceGeo, ink);
+    face.position.z = CD / 2 + 0.026;
+    m.add(face);
+    m.userData = { i, o, body, ink, focus: 0, show: 0 };
+    m.renderOrder = 2; face.renderOrder = 3;
+    m.visible = false;
     scene.add(m);
     return m;
   });
@@ -409,12 +407,16 @@ export function makeHub(renderer, tier, font) {
         m.position.set(x, CARD_Y + Math.sin(t * 0.9 + i * 1.7) * 0.06, z);
         m.rotation.set(0, Math.atan2(camera.position.x - x, camera.position.z - z), 0);
         const front = Math.max(0, Math.cos(th));
-        const u = m.userData.mat.uniforms;
-        u.uT.value = t;
-        u.uFocus.value = damp(u.uFocus.value, i === focus ? 1 : front * 0.35, 8, dt);
-        u.uShow.value = clamp((p - 1.4 - i * 0.18) / 0.6, 0, 1) * (1 - aside);
-        const s = 1 + u.uFocus.value * 0.12;
-        m.scale.set(s, s, s);
+        const u = m.userData;
+        u.focus = damp(u.focus, i === focus ? 1 : front * 0.35, 8, dt);
+        u.show = clamp((p - 1.4 - i * 0.18) / 0.6, 0, 1) * (1 - aside);
+        // the tile turns up from flat as it appears, then the one in front lifts a little
+        const s = 1 + u.focus * 0.12;
+        const e = u.show * u.show * (3 - 2 * u.show);
+        m.visible = u.show > 0.01;
+        m.scale.set(s, s * Math.max(0.02, e), s);
+        u.body.opacity = e; u.ink.opacity = e * (0.7 + 0.3 * u.focus);
+        u.body.emissiveIntensity = 0.04 + 0.08 * u.focus;
       });
       // camera: a slow breath, a little parallax, and the dive when a card opens
       pointer.x = damp(pointer.x, pointer.tx, 3, dt);
