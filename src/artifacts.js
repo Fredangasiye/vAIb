@@ -250,74 +250,98 @@ export function compass() {
 // ---------- 02 Mayor Meter: the scales, "weighed in the balance" ----------
 export function meter() {
   const { group, holder, hit } = base('mayor');
-  const bronze = OLD.bronze();
+  // clean polished bronze and gold, no patina, so the shapes read crisply
+  const bronze = new THREE.MeshPhysicalMaterial({ color: '#b58c52', metalness: 1, roughness: 0.28, clearcoat: 0.35, clearcoatRoughness: 0.2 });
   const gold = OLD.gold();
   const body = new THREE.Group();
-  body.position.y = -0.45;
+  body.position.y = -0.456; // the foot rests on the stone (the pedestal's top is 0.46 below the find's centre)
   holder.add(body);
-  // a turned column on a round foot
-  body.add(lathe([[0, 0], [0.16, 0], [0.16, 0.03], [0.1, 0.06], [0.05, 0.09], [0.035, 0.12], [0.03, 0.62], [0.05, 0.66], [0.035, 0.7], [0, 0.72]], 24, bronze));
-  const finial = new THREE.Mesh(new THREE.SphereGeometry(0.035, 16, 12), gold);
-  finial.position.y = 0.76;
+  // a stepped round foot with fine mouldings
+  body.add(lathe([[0, 0], [0.15, 0], [0.152, 0.008], [0.148, 0.016], [0.13, 0.02], [0.128, 0.032], [0.11, 0.036], [0.09, 0.05], [0.07, 0.056], [0.05, 0.07], [0.04, 0.09], [0, 0.09]], 64, bronze));
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.131, 0.004, 10, 96), gold);
+  ring.rotation.x = Math.PI / 2; ring.position.y = 0.026; body.add(ring);
+  // a slim turned post with collars, a capital and a pointed finial
+  body.add(lathe([[0, 0.08], [0.028, 0.09], [0.03, 0.105], [0.02, 0.115], [0.016, 0.13], [0.014, 0.36], [0.022, 0.37], [0.022, 0.38], [0.014, 0.39], [0.012, 0.6], [0.02, 0.61], [0.03, 0.64], [0.026, 0.655], [0.012, 0.665], [0, 0.665]], 48, bronze));
+  const finial = lathe([[0, 0.69], [0.014, 0.695], [0.02, 0.71], [0.016, 0.735], [0.006, 0.765], [0.002, 0.79], [0, 0.795]], 32, gold);
   body.add(finial);
   // the beam, which tips as the weighing goes on
   const beam = new THREE.Group();
   beam.position.y = 0.68;
   body.add(beam);
-  const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.62, 12), bronze);
-  bar.rotation.z = Math.PI / 2;
-  beam.add(bar);
+  const boss = new THREE.Mesh(new THREE.SphereGeometry(0.022, 32, 20), gold);
+  boss.scale.set(1, 0.8, 0.8); beam.add(boss);
+  const pivot = new THREE.Mesh(new THREE.TorusGeometry(0.028, 0.005, 12, 48), bronze);
+  beam.add(pivot);
   for (const sx of [-1, 1]) {
-    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.02, 12, 10), gold);
-    tip.position.x = sx * 0.31;
-    beam.add(tip);
+    // a tapered arm with a small ring at its end for the chains
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.009, 0.29, 20), bronze);
+    arm.rotation.z = -sx * Math.PI / 2; arm.position.x = sx * 0.165;
+    beam.add(arm);
+    const end = new THREE.Mesh(new THREE.SphereGeometry(0.01, 20, 14), gold);
+    end.position.x = sx * 0.31; beam.add(end);
+    const eye = new THREE.Mesh(new THREE.TorusGeometry(0.008, 0.002, 8, 24), bronze);
+    eye.position.set(sx * 0.3, -0.012, 0); beam.add(eye);
   }
+  // the pointer that shows the balance
+  const needle = new THREE.Mesh(new THREE.ConeGeometry(0.004, 0.09, 12), gold);
+  needle.position.y = 0.06; beam.add(needle);
+  // real link chains: small rings, each turned a quarter from the last
+  const linkGeo = new THREE.TorusGeometry(0.0055, 0.0014, 6, 14);
+  linkGeo.scale(1, 1.7, 1);
+  const LINKS = 26, CH = 0.28, SPREAD = 0.075;
   const pans = [];
-  const chainMat = OLD.bronze();
+  const tmpM = new THREE.Matrix4(), q = new THREE.Quaternion(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion();
+  const up = new THREE.Vector3(0, 1, 0), pv = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
   for (const sx of [-1, 1]) {
     const hang = new THREE.Group();
-    hang.position.x = sx * 0.3;
+    hang.position.set(sx * 0.3, -0.02, 0);
     beam.add(hang);
-    // three chains down to a shallow dish
-    for (let i = 0; i < 3; i++) {
-      const a = (i / 3) * Math.PI * 2;
-      const ch = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.3, 4), chainMat);
-      const ex = Math.cos(a) * 0.08, ez = Math.sin(a) * 0.08;
-      ch.position.set(ex / 2, -0.15, ez / 2);
-      ch.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(ex, -0.3, ez).normalize());
-      hang.add(ch);
+    const chains = new THREE.InstancedMesh(linkGeo, bronze, LINKS * 3);
+    let k = 0;
+    for (let c = 0; c < 3; c++) {
+      const a = (c / 3) * Math.PI * 2 + 0.5;
+      const endP = new THREE.Vector3(Math.cos(a) * SPREAD, -CH, Math.sin(a) * SPREAD);
+      const dir = endP.clone().normalize();
+      qa.setFromUnitVectors(up, dir);
+      for (let i = 0; i < LINKS; i++) {
+        pv.copy(endP).multiplyScalar((i + 0.5) / LINKS);
+        qb.setFromAxisAngle(up, i % 2 ? Math.PI / 2 : 0);
+        q.copy(qa).multiply(qb);
+        tmpM.compose(pv, q, one);
+        chains.setMatrixAt(k++, tmpM);
+      }
     }
-    const dish = lathe([[0, -0.02], [0.06, -0.02], [0.095, 0], [0.1, 0.012], [0.094, 0.012], [0.055, -0.008], [0, -0.008]], 32, bronze);
-    dish.position.y = -0.3;
+    chains.castShadow = true;
+    hang.add(chains);
+    const dish = lathe([[0, -0.016], [0.05, -0.016], [0.08, -0.008], [0.098, 0.006], [0.104, 0.014], [0.1, 0.016], [0.094, 0.008], [0.076, -0.002], [0.048, -0.008], [0, -0.008]], 64, bronze);
+    dish.position.y = -CH - 0.006;
     hang.add(dish);
+    const lip = new THREE.Mesh(new THREE.TorusGeometry(0.102, 0.0028, 10, 80), gold);
+    lip.rotation.x = Math.PI / 2; lip.position.y = -CH + 0.009; hang.add(lip);
     pans.push(hang);
   }
-  // on one side a little scroll of promises, on the other a glowing stone
-  const scrollM = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.1, 12), new THREE.MeshStandardMaterial({ color: '#e8d9b5', roughness: 0.8 }));
-  scrollM.rotation.z = Math.PI / 2;
-  scrollM.position.y = -0.27;
-  pans[0].add(scrollM);
-  const stone = new THREE.Mesh(new THREE.IcosahedronGeometry(0.028, 1), new THREE.MeshStandardMaterial({ color: '#ffe2a0', emissive: '#ffb84a', emissiveIntensity: 1.2, roughness: 0.4 }));
-  stone.position.y = -0.27;
-  pans[1].add(stone);
-  holder.add(glowSprite('255,214,150', 1.8, 0.28));
+  // on one side a scroll of promises with gold end caps, on the other a glowing orb in a gold cradle
+  const paper = new THREE.MeshStandardMaterial({ color: '#efe4c8', roughness: 0.7 });
+  const scroll = new THREE.Group();
+  const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.017, 0.1, 32), paper);
+  roll.rotation.z = Math.PI / 2; scroll.add(roll);
+  for (const ex of [-1, 1]) {
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.008, 32), gold);
+    cap.rotation.z = Math.PI / 2; cap.position.x = ex * 0.054; scroll.add(cap);
+  }
+  const band = new THREE.Mesh(new THREE.TorusGeometry(0.0175, 0.003, 8, 32), new THREE.MeshStandardMaterial({ color: '#8c2a20', roughness: 0.5 }));
+  band.rotation.y = Math.PI / 2; scroll.add(band);
+  scroll.position.y = -CH + 0.012;
+  pans[0].add(scroll);
+  const orb = new THREE.Mesh(new THREE.SphereGeometry(0.026, 40, 28), new THREE.MeshPhysicalMaterial({ color: '#fff0cc', emissive: '#ffb84a', emissiveIntensity: 1.1, roughness: 0.15, clearcoat: 1 }));
+  orb.position.y = -CH + 0.03;
+  pans[1].add(orb);
+  const cradle = new THREE.Mesh(new THREE.TorusGeometry(0.02, 0.003, 8, 40), gold);
+  cradle.rotation.x = Math.PI / 2; cradle.position.y = -CH + 0.008; pans[1].add(cradle);
+  holder.add(glowSprite('255,214,150', 1.8, 0.24));
   let v = 0, a = 0.2;
-  bobParts('/models/scales.glb', {
-    aged_brass: bronze, old_gold: gold,
-    scroll_paper: scrollM.material, glow_stone: stone.material,
-  }, (P) => {
-    // swap the plain shapes for the finer ones, keeping the beam and pans that move
-    body.children.filter((c) => c !== beam).forEach((c) => body.remove(c));
-    beam.children.filter((c) => !pans.includes(c)).forEach((c) => beam.remove(c));
-    pans.forEach((pn) => pn.clear());
-    [P.column, P.finial].forEach((m) => m && body.add(m));
-    if (P.beam) beam.add(P.beam);
-    for (const [i, side] of [[0, 'pan_l'], [1, 'pan_r']]) {
-      for (const k of ['chains', 'dish', 'scroll', 'stone']) { const m = P[`${side}_${k}`]; if (m) pans[i].add(m); }
-    }
-  });
   return {
-    id: 'mayor', group, hit, holder,
+    id: 'mayor', group, hit, holder, stands: true,
     update(t, dt) {
       // the weighing: the beam sways and slowly settles one way, then the other
       const target = Math.sin(t * 0.35) * 0.16 + Math.sin(t * 1.9) * 0.015;
@@ -552,16 +576,17 @@ export function mic() {
   foot.position.y = -0.17; foot.castShadow = true; body.add(foot);
   const rim = new THREE.Mesh(new THREE.TorusGeometry(0.165, 0.006, 8, 64), chrome);
   rim.rotation.x = Math.PI / 2; rim.position.y = -0.15; body.add(rim);
-  body.position.y = -0.08;
+  const MIC_Y = -0.266; // its foot rests on the stone
+  body.position.y = MIC_Y;
   holder.add(glowSprite('235,238,242', 1.8, 0.28));
   let hop = 0;
   return {
-    id: 'podium', group, hit, holder,
+    id: 'podium', group, hit, holder, stands: true,
     update(t, dt) {
       body.rotation.y = -0.4 + Math.sin(t * 0.3) * 0.5;
       if (hop > 0) {
         hop = Math.max(0, hop - dt * 1.8);
-        body.position.y = -0.08 + Math.sin((1 - hop) * Math.PI) * 0.14;
+        body.position.y = MIC_Y + Math.sin((1 - hop) * Math.PI) * 0.14;
         head.rotation.z = Math.sin((1 - hop) * Math.PI * 3) * 0.06 * hop;
       }
     },

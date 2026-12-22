@@ -1296,7 +1296,7 @@ async function start() {
     Object.values(finds).forEach((f) => {
       const d = f.group.position.distanceTo(camera.position);
       if (d > 30) return;
-      f.holder.position.y = Math.sin(t * 1.1 + f.landing.index) * 0.04;
+      f.holder.position.y = f.stands ? 0 : Math.sin(t * 1.1 + f.landing.index) * 0.04; // standing finds stay on the stone
       f.update(t, dt, d < 12);
     });
     if (st.near && !st.near.top) {
