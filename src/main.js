@@ -895,11 +895,20 @@ async function start() {
     const L = path.landings.find((l) => l.id === id);
     closeHolo();
     if (!L) return;
+    // hold the visitor on that landing, turned to face its relic, from the moment they arrive
+    const faceIt = () => {
+      cap.id = L.id; cap.esc = 0; cap.left = null;
+      glide = 0; uT = L.u;
+      look.yaw = 0; look.pitch = 0; recenter = true;
+      frameCamera.still = 1; frameCamera.cap = 1;
+    };
     if (hubOn) {
-      u = uT = L.u; prevU = u; releaseCap();
+      u = uT = L.u; prevU = u;
+      faceIt();
+      frameCamera.first = undefined; // the first frame on the stairs snaps straight to the relic
       firstClimb = false;
       setTimeout(() => openOption(OPTIONS.findIndex((o) => o.id === 'stairs')), 300);
-    } else { releaseCap(); uT = L.u; lastInput = tNow; }
+    } else { faceIt(); lastInput = tNow; }
   }
   // the walk toward the word, steered by the visitor; close enough, and the light takes over
   const walkV = { on: false, w: 0, shown: 0, aside: 0, fired: false };
@@ -1129,6 +1138,8 @@ async function start() {
       const d = Math.abs(u - L.u);
       if (d < nearD) { nearD = d; near = L; }
     }
+    // held at a landing (or on the way to one from See it): that relic is the one to face
+    if (cap.id) { const L = path.landings.find((l) => l.id === cap.id); if (L) { near = L; nearD = Math.abs(u - L.u); } }
     const w = sm(2.4, 0.5, nearD);
     // only turn to a find once you've stopped there; while climbing past, keep looking up the stairs
     // ...unless you're slowing in to it: then the view swings round to face it
