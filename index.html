@@ -9,8 +9,8 @@
 <meta property="og:title" content="vaib · AI apps built in Joburg" />
 <meta property="og:description" content="Walk our vision of Joburg in 3D, or go straight to our apps." />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23000'/%3E%3Cpath d='M10 22l9 22 9-22' stroke='%23fff' stroke-width='5' fill='none' stroke-linejoin='round'/%3E%3Cpath d='M34 44l9-26 9 26M37.500 35h11' stroke='%2338e1ff' stroke-width='5' fill='none' stroke-linejoin='round'/%3E%3C/svg%3E" />
-<link rel="preload" as="image" href="/door/street-tall.webp" media="(orientation: portrait)" />
-<link rel="preload" as="image" href="/door/street-wide.webp" media="(orientation: landscape)" />
+<link rel="preload" as="image" href="/door/pill-red.webp" />
+<link rel="preload" as="image" href="/door/pill-blue.webp" />
 <link rel="stylesheet" href="/src/site.css" />
 <script>
   // /site opens the site itself; anything else opens on the two doors
@@ -23,9 +23,11 @@
 
 <!-- The two doors -->
 <div id="door">
+  <canvas id="rain" aria-hidden="true"></canvas>
   <h1 class="sr">vaib. We build custom AI apps for your business.</h1>
   <a class="half left" id="go-street" href="/joburg/" aria-label="Enter our vision of Joburg, a 3D street">
-    <picture class="pic" aria-hidden="true"><source media="(orientation: portrait)" srcset="/door/street-tall.webp" /><img src="/door/street-wide.webp" alt="" /></picture>
+    <span class="pill" aria-hidden="true"><img src="/door/pill-red.webp" width="700" height="1480" alt="" /></span>
+    <span class="world" aria-hidden="true"></span>
     <span class="say">
       <span class="big">Enter our <s id="ver">version</s> <em id="vis">vision</em> of Joburg</span>
       <span class="sub">A 3D street to ride, walk and drive. It takes longer to load.</span>
@@ -33,7 +35,8 @@
     </span>
   </a>
   <a class="half right" id="go-site" href="/site">
-    <picture class="pic" aria-hidden="true"><source media="(orientation: portrait)" srcset="/door/room-tall.webp" /><img src="/door/room-wide.webp" alt="" /></picture>
+    <span class="pill" aria-hidden="true"><img src="/door/pill-blue.webp" width="700" height="1480" alt="" /></span>
+    <span class="world" aria-hidden="true"></span>
     <span class="say">
       <span class="big">Go straight to the vaib site</span>
       <span class="sub">Our apps, our vision and a quote. It opens quickly.</span>
