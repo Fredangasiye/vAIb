@@ -18,11 +18,18 @@ document.addEventListener('click', function (e) {
 </script>
 `;
 
+// Vercel visit counter, the same one index.html has. In <head>, where Vercel's own package looks before adding a second.
+const COUNT = `<script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
+<script defer src="/_vercel/insights/script.js"></script>
+`;
+
 export default async function handler(req, res) {
   try {
     const r = await fetch(STREET, { headers: { accept: 'text/html' }, signal: AbortSignal.timeout(8000) });
     if (!r.ok) throw new Error('street ' + r.status);
-    const html = await r.text();
+    let html = await r.text();
+    // skipped if the street's page ever brings its own, so a visit is never counted twice
+    if (!html.includes('/_vercel/insights/')) html = html.replace('</head>', () => COUNT + '</head>');
     const at = html.lastIndexOf('</body>');
     if (at < 0) throw new Error('street page changed');
     res.setHeader('content-type', 'text/html; charset=utf-8');
