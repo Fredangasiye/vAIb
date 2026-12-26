@@ -453,3 +453,14 @@ export function rain(level) {
   }
   RN.g.gain.setTargetAtTime(Math.max(0, level) * 0.22, ctx.currentTime, 0.6);
 }
+// The scrolling site: the song comes up as you ride down past the relics (0 to 1), and rests on the page.
+export function vault(k) {
+  if (!ctx || !started) return;
+  const now = ctx.currentTime;
+  windBus.gain.setTargetAtTime(0, now, 0.4);
+  padBus.gain.setTargetAtTime(0, now, 0.4);
+  musicBus.gain.setTargetAtTime(musicOn ? k * 0.5 : 0, now, 0.9);
+  musicLP.frequency.setTargetAtTime(420 + 9000 * k * k, now, 0.8);
+  musicBass.gain.setTargetAtTime(3, now, 1);
+  musicHallG.gain.setTargetAtTime(0.3, now, 1);
+}

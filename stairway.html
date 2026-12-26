@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+<meta name="theme-color" content="#000000" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<title>vaib · AI apps</title>
+<meta name="description" content="vaib: climb a stone stairway into the clouds and find our AI apps along the way." />
+<meta property="og:title" content="vaib · The Stairway" />
+<meta property="og:description" content="Climb into the clouds. Every landing holds an AI app we built." />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23000'/%3E%3Cpath d='M14 50h12v-8h12v-8h12v-8' stroke='%23fff' stroke-width='5' fill='none'/%3E%3C/svg%3E" />
+<link rel="preload" href="/assets/inter_semibold.json" as="fetch" crossorigin />
+<link rel="preload" href="/assets/stone_c.jpg" as="image" crossorigin />
+<link rel="preload" href="/assets/cloud.webp" as="image" crossorigin />
+<link rel="stylesheet" href="/src/style.css" />
+<script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
+<script defer src="/_vercel/insights/script.js"></script>
+</head>
+<body>
+<div id="stage"></div>
+
+<!-- Opening -->
+<section id="intro" aria-label="Opening">
+  <div class="intro-mist" aria-hidden="true"></div>
+  <p class="intro-over">vaib</p>
+  <h1 class="intro-title">Step inside</h1>
+  <p class="intro-sub">We build custom AI apps for your business. Come in and look around.</p>
+  <div class="intro-actions">
+    <button id="enter" class="btn primary" disabled>Loading…</button>
+    <button id="enter-quiet" class="link" hidden>Enter without sound</button>
+  </div>
+  <p class="intro-foot">Best with sound on</p>
+  <p id="inapp" class="intro-inapp" hidden>Swiping works best in Safari or Chrome. Tap ··· and choose Open in browser.</p>
+</section>
+
+<!-- Heads-up display -->
+<header id="hud" hidden>
+  <a class="wordmark" href="#" id="home" aria-label="Back to the start">vaib</a>
+  <div class="hud-r">
+  <button id="center" class="icon" type="button" aria-label="Face the stairs again" hidden>
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.6" fill="none"/><path d="M12 5.5l3 6.5h-6z" fill="currentColor"/></svg>
+  </button>
+  <button id="quote2" class="quote quote-hud" type="button">Get a quote</button>
+  <button id="more" class="icon" type="button" aria-label="Menu" aria-expanded="false" aria-controls="hudmenu">
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 8h14M5 12h14M5 16h14" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+  </button>
+  <div id="hudmenu" class="hudmenu" role="menu" hidden>
+    <button id="menu" class="mrow" type="button" role="menuitem">
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5" fill="currentColor"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5" fill="currentColor"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5" fill="currentColor"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5" fill="currentColor"/></svg>
+      <span>Back to the room</span>
+    </button>
+    <button id="allapps" class="mrow" type="button" role="menuitem">
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h9" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+      <span>See all apps</span>
+    </button>
+    <button id="lock" class="mrow" type="button" role="menuitemcheckbox" aria-pressed="true" hidden>
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" fill="currentColor"/><path class="shackle" d="M8 11V8a4 4 0 0 1 8 0v3" stroke="currentColor" stroke-width="1.8" fill="none"/></svg>
+      <span>Climbing</span><small>Swipe mode</small>
+    </button>
+    <button id="mute" class="mrow" type="button" role="menuitemcheckbox" aria-label="Sound off" aria-pressed="false">
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path class="spk" d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path class="wave" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round"/><path class="cross" d="M16.5 9.5l5 5m0-5l-5 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      <span class="mlabel">Sound</span><small class="mstate">On</small>
+    </button>
+  </div>
+  </div>
+</header>
+
+<nav id="dock" hidden>
+  <div id="chip">
+    <div class="chip-text">
+      <span id="chip-no">01</span>
+      <div><b id="chip-name">Career Compass</b><small id="chip-line">Careers for the age of AI</small></div>
+    </div>
+    <a id="chip-live" class="btn small ghost" target="_blank" rel="noopener">Try it live</a>
+    <button id="chip-go" class="btn small">Enter</button>
+  </div>
+  <div id="track" role="tablist" aria-label="Landings"></div>
+  <p id="hint">Scroll to climb · drag to look around</p>
+</nav>
+
+<!-- Always within reach: the offer and a way to ask for a quote -->
+<div id="cta" hidden>
+  <p id="offer">We build custom AI apps for your business.</p>
+  <button id="quote" class="quote" type="button">Get a quote</button>
+</div>
+
+<!-- The room: the ways in -->
+<nav id="hubbar" hidden aria-label="Ways in">
+  <button id="hub-prev" class="hx" type="button" aria-label="Previous">
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>
+  </button>
+  <div class="hub-sel" aria-live="polite">
+    <small id="hub-no">01 / 04</small>
+    <b id="hub-name">The Stairway</b>
+    <span id="hub-line">Climb to our six apps</span>
+  </div>
+  <button id="hub-next" class="hx" type="button" aria-label="Next">
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M9 5l7 7-7 7" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>
+  </button>
+  <button id="hub-go" class="hgo" type="button">Enter</button>
+  <p class="hub-hint">Swipe to turn · tap a panel · <button id="skip" class="skip" type="button">Skip to the apps</button></p>
+</nav>
+
+<section id="holo" role="dialog" aria-modal="true" aria-labelledby="holo-title" hidden>
+  <div class="holo-inner">
+    <button class="close icon" id="holo-close" aria-label="Back to the room">
+      <svg viewBox="0 0 24 24" width="22" height="22"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+    </button>
+    <p class="hover" id="holo-over"></p>
+    <h2 id="holo-title"></h2>
+    <div id="holo-body"></div>
+  </div>
+</section>
+
+<!-- Inside a building -->
+<section id="room" role="dialog" aria-modal="true" aria-labelledby="room-name" hidden>
+  <button class="close icon" id="room-close" aria-label="Back to the stairs">
+    <svg viewBox="0 0 24 24" width="22" height="22"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+  </button>
+  <div class="room-inner">
+    <video id="room-clip" class="room-clip" muted loop playsinline preload="metadata" hidden aria-label="The artifact turning in the light"></video>
+    <p class="over" id="room-over">No. 01 · Education</p>
+    <h2 id="room-name">Career Compass</h2>
+    <p class="tag" id="room-tag">Careers for the age of AI.</p>
+    <p class="pitch" id="room-pitch"></p>
+    <ul class="feats" id="room-feats"></ul>
+    <div class="room-actions">
+      <a class="btn primary" id="room-try" target="_blank" rel="noopener">Try it</a>
+      <a class="btn" id="room-talk">Talk to us</a>
+    </div>
+    <p class="note" id="room-note"></p>
+  </div>
+</section>
+
+<!-- The top -->
+<section id="finale" hidden aria-labelledby="finale-title">
+  <form id="finale-form" class="finale-inner">
+    <p class="over">The top · or is it</p>
+    <h2 id="finale-title">What should we build for you?</h2>
+    <label class="sr" for="finale-what">Your idea</label>
+    <textarea id="finale-what" name="what" rows="3" required placeholder="A bot that answers my customers on WhatsApp…"></textarea>
+    <label class="sr" for="finale-name">Your name</label>
+    <input id="finale-name" name="name" autocomplete="name" placeholder="Your name" />
+    <div class="room-actions">
+      <button class="btn primary" type="submit">Send to us</button>
+      <button class="btn" type="button" id="finale-again">Climb again</button>
+    </div>
+    <p class="note">This opens your email app with your note to Fred@vaib.co.za.</p>
+    <p class="note credit" id="credit"></p>
+  </form>
+</section>
+
+<div id="flash"></div>
+<p id="walk-hint" class="walk-hint" hidden>Scroll down to move forward</p>
+
+<!-- The vision ride -->
+<div id="vision-film" hidden>
+  <video id="vf-bg" muted playsinline preload="none" aria-hidden="true"></video>
+  <video id="vf" muted playsinline preload="none"></video>
+</div>
+<button id="vision-skip" class="icon vskip" type="button" aria-label="Back to the room" hidden>
+  <svg viewBox="0 0 24 24" width="22" height="22"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+</button>
+<section id="vision-end" hidden aria-labelledby="vision-title">
+  <p class="hover">Our vision</p>
+  <h2 id="vision-title">People and AI, building the future together.</h2>
+  <p class="t">That's where we're headed. Let's build your part of it.</p>
+  <div class="row">
+    <button class="hgo" type="button" id="vision-quote">Get a quote</button>
+    <button class="hgo ghost" type="button" id="vision-back">Back to the room</button>
+  </div>
+  <p class="vcredit">City model: <a href="https://sketchfab.com/3d-models/johannesburg-city-cdb18e6c0d29434c910db1d6871dfeda" target="_blank" rel="noopener">"Johannesburg City"</a> by <a href="https://sketchfab.com/aaelick" target="_blank" rel="noopener">aaelick</a>, <a href="http://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Taxi based on "2005 Toyota HiAce" by ActsOfDoge.</p>
+</section>
+
+<!-- No-WebGL fallback -->
+<section id="fallback" hidden>
+  <h1>vaib</h1>
+  <p class="tag">Our AI apps. Your device can't draw the 3D stairway, so here is the list.</p>
+  <ul id="fallback-list"></ul>
+  <a class="btn primary" href="mailto:Fred@vaib.co.za?subject=vaib%3A%20an%20idea">Talk to us</a>
+</section>
+
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

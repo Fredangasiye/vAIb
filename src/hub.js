@@ -53,6 +53,7 @@ function cardTexture(o, i, n) {
   if (o.icon === 'stairs') { g.moveTo(-34, 34); g.lineTo(-14, 34); g.lineTo(-14, 14); g.lineTo(6, 14); g.lineTo(6, -6); g.lineTo(26, -6); g.lineTo(26, -26); g.lineTo(40, -26); }
   else if (o.icon === 'about') { g.arc(0, 0, 36, 0, Math.PI * 2); g.moveTo(0, -2); g.lineTo(0, 18); g.moveTo(0, -16); g.lineTo(0, -14); }
   else if (o.icon === 'spark') { for (let a = 0; a < 4; a++) { const r = a * Math.PI / 2; g.moveTo(Math.cos(r) * 8, Math.sin(r) * 8); g.lineTo(Math.cos(r) * 38, Math.sin(r) * 38); } g.moveTo(22, -22); g.lineTo(14, -14); g.moveTo(-22, 22); g.lineTo(-14, 14); }
+  else if (o.icon === 'grid') { for (const [x, y] of [[-34, -34], [6, -34], [-34, 6], [6, 6]]) g.rect(x, y, 28, 28); }
   else if (o.icon === 'eye') { g.moveTo(-40, 0); g.quadraticCurveTo(0, -36, 40, 0); g.quadraticCurveTo(0, 36, -40, 0); g.moveTo(14, 0); g.arc(0, 0, 14, 0, Math.PI * 2); }
   else { g.rect(-36, -24, 72, 48); g.moveTo(-36, -24); g.lineTo(0, 6); g.lineTo(36, -24); }
   g.stroke();
@@ -88,7 +89,9 @@ function glowTex() {
   return new THREE.CanvasTexture(c);
 }
 
-export function makeHub(renderer, tier, font) {
+// options: the panels on the ring. view: the size to draw at (a scrolling page passes its own,
+// so a phone's address bar sliding away doesn't resize the picture)
+export function makeHub(renderer, tier, font, { options: OPTS = OPTIONS, view = { get w() { return innerWidth; }, get h() { return innerHeight; } } } = {}) {
   const scene = new THREE.Scene();
   const BG = new THREE.Color('#050506');
   scene.background = BG;
@@ -97,7 +100,7 @@ export function makeHub(renderer, tier, font) {
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environmentIntensity = 0.55;
   pmrem.dispose();
-  const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 200);
+  const camera = new THREE.PerspectiveCamera(50, view.w / view.h, 0.1, 200);
   const t0 = { v: 0 }; // time since the room came on, for the power-up
   const glow = glowTex();
 
@@ -193,7 +196,7 @@ export function makeHub(renderer, tier, font) {
 
   // ---- the floor: a dark glass grid, with a pulse running out from the middle ----
   const floorMat = new THREE.ShaderMaterial({
-    transparent: false,
+    transparent: false, side: THREE.DoubleSide,
     uniforms: { uT: { value: 0 }, uPulse: { value: 0 }, uBurstT: { value: 99 }, uPower: scanU.uPower },
     vertexShader: `varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position,1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: `uniform float uT, uBurstT, uPower; varying vec3 vW;
@@ -305,10 +308,10 @@ export function makeHub(renderer, tier, font) {
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
     return t;
   })();
-  const cards = OPTIONS.map((o, i) => {
+  const cards = OPTS.map((o, i) => {
     const body = new THREE.MeshMatcapMaterial({ matcap: ceramicCap, color: '#ffffff', transparent: true, opacity: 1 });
     const ink = new THREE.MeshBasicMaterial({
-      map: cardTexture(o, i, OPTIONS.length), transparent: true,
+      map: cardTexture(o, i, OPTS.length), transparent: true,
       depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
     });
     const m = new THREE.Mesh(tileGeo, body);
@@ -338,10 +341,10 @@ export function makeHub(renderer, tier, font) {
     scene.add(m);
     return m;
   });
-  const STEP = (Math.PI * 2) / OPTIONS.length;
+  const STEP = (Math.PI * 2) / OPTS.length;
   const ring = { a: 0, target: 0, vel: 0 };
   let focus = 0;
-  const focusIndex = () => ((Math.round(-ring.target / STEP) % OPTIONS.length) + OPTIONS.length) % OPTIONS.length;
+  const focusIndex = () => ((Math.round(-ring.target / STEP) % OPTS.length) + OPTS.length) % OPTS.length;
 
   // ---- post: bloom makes the word burn ----
   let comp = null, bloom = null, grade = null;
@@ -366,7 +369,7 @@ export function makeHub(renderer, tier, font) {
   let walk = 0; // the walk into the word, for the vision
   let aside = 0; // the panels slide out of the way for the walk
   function frame() {
-    camera.aspect = innerWidth / innerHeight;
+    camera.aspect = view.w / view.h;
     camera.fov = camera.aspect < 0.8 ? 58 : 48;
     camera.updateProjectionMatrix();
     const hf = Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect);
@@ -380,7 +383,7 @@ export function makeHub(renderer, tier, font) {
   const tmpW = new THREE.Vector3(), tmpA = new THREE.Vector3();
   const v2 = new THREE.Vector2();
   function pick(clientX, clientY) {
-    v2.set((clientX / innerWidth) * 2 - 1, -(clientY / innerHeight) * 2 + 1);
+    v2.set((clientX / view.w) * 2 - 1, -(clientY / view.h) * 2 + 1);
     raycaster.setFromCamera(v2, camera);
     const hits = raycaster.intersectObjects([...cards, ...letters], false);
     if (!hits.length) return null;
@@ -390,16 +393,18 @@ export function makeHub(renderer, tier, font) {
   }
 
   const state = { burst: 99 };
+  let glowK = 1;
+  let rig = null; // a scrolling page can take the camera over once the room's own pose is set
   return {
-    scene, camera, cards, OPTIONS,
+    scene, camera, cards, OPTIONS: OPTS,
     get focus() { return focus; },
     rotateBy(dx) { ring.target += dx; ring.a += dx; },
     step(dir) { ring.target = Math.round(ring.target / STEP) * STEP - dir * STEP; },
     goTo(i) {
       // the shortest turn that brings card i to the front
       const cur = Math.round(-ring.target / STEP);
-      let d = ((i - cur) % OPTIONS.length + OPTIONS.length) % OPTIONS.length;
-      if (d > OPTIONS.length / 2) d -= OPTIONS.length;
+      let d = ((i - cur) % OPTS.length + OPTS.length) % OPTS.length;
+      if (d > OPTS.length / 2) d -= OPTS.length;
       ring.target -= d * STEP;
     },
     settle() { ring.target = Math.round(ring.target / STEP) * STEP; },
@@ -408,10 +413,13 @@ export function makeHub(renderer, tier, font) {
     setZoom(z) { zoom = z; },
     setWalk(w) { walk = w; },
     setAside(a) { aside = a; },
+    setRig(fn) { rig = fn; },
+    setGlow(k) { glowK = k; },
+    power: scanU.uPower,
     powerUp() { t0.v = 0; },
     resize(dpr) {
       frame();
-      if (comp) { if (dpr) comp.setPixelRatio(dpr); comp.setSize(innerWidth, innerHeight); }
+      if (comp) { if (dpr) comp.setPixelRatio(dpr); comp.setSize(view.w, view.h); }
       pMat.uniforms.uPx.value = renderer.getPixelRatio();
     },
     update(dt, t) {
@@ -425,7 +433,7 @@ export function makeHub(renderer, tier, font) {
       scanU.uScan.value = WORD_Y - 0.6 + ((t * 0.45) % 3.2);
       state.burst += dt;
       scanU.uBurst.value = Math.max(Math.exp(-state.burst * 3.0), walk * walk * 3.0);
-      if (bloom) bloom.strength = (tier.level === 'high' ? 0.8 : 0.7) + walk * walk * 2.5;
+      if (bloom) bloom.strength = ((tier.level === 'high' ? 0.8 : 0.7) + walk * walk * 2.5) * glowK;
       floorMat.uniforms.uBurstT.value = state.burst;
       floorMat.uniforms.uT.value = t;
       beamMat.uniforms.uT.value = t;
@@ -477,7 +485,9 @@ export function makeHub(renderer, tier, font) {
         halo.material.opacity += wk * 0.8;
         key.intensity += wk * 120;
       }
+      if (rig) rig(camera, aim, dt, t);
       camera.lookAt(aim);
+      if (rig && rig.after) rig.after(camera);
     },
     pointer(x, y) { pointer.tx = x; pointer.ty = y; },
     render(t) {
