@@ -146,7 +146,7 @@ rig.after = (cam) => {
 };
 let box = null;
 function tileBox() {
-  if (!box) { const e = $('tilewrap'); box = { x: e.offsetLeft, y: e.offsetTop, w: $('tile').offsetWidth, h: $('tile').offsetHeight }; if (wide()) box.y -= e.offsetHeight * 0.46; }
+  if (!box) { const e = $('tilewrap'); box = { x: e.offsetLeft, y: e.offsetTop, w: $('tile').offsetWidth, h: $('tile').offsetHeight }; if (wide()) box.y -= e.offsetHeight * (view.h <= 500 ? 0.38 : 0.46); }
   return box;
 }
 
