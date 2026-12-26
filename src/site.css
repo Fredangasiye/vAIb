@@ -136,11 +136,11 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: roun
 .slab ::placeholder { color: #5a626b; opacity: 1; }
 .fine { margin-top: 16px; font-size: 14px; color: var(--tile-mid); }
 
-/* contact */
-#contact { position: relative; background: var(--bg); padding: 0 0 calc(44px + var(--sb)); }
-#contact h2 { font-size: clamp(20px, 2vw, 26px); letter-spacing: -.02em; color: var(--mid); }
-.mail { display: inline-block; margin: 10px 0 56px; font: 600 clamp(27px, 7.4vw, 88px)/1.15 var(--fd); letter-spacing: -.045em; text-decoration: none; }
-.mail:hover { text-decoration: underline; text-decoration-thickness: .05em; text-underline-offset: .12em; }
+/* contact: a panel of its own, tall enough below that it always lands whole under the top bar */
+#contact { position: relative; background: var(--bg); padding: 20px 18px calc(44px + var(--sb)); min-height: 100vh; min-height: 100lvh; perspective: 1400px; overflow: hidden; }
+#contact .slab h2 { margin-bottom: 8px; }
+.mail { margin: 0 0 22px; font: 600 clamp(20px, 5.4vw, 30px)/1.4 var(--fd); letter-spacing: -.03em; text-decoration: underline; text-decoration-thickness: .06em; text-underline-offset: .2em; text-decoration-color: rgba(12,15,19,.4); }
+#contact footer { margin-top: 64px; }
 .ends { display: flex; flex-wrap: wrap; gap: 8px 28px; }
 .plain { min-height: 44px; display: inline-flex; align-items: center; padding: 0; border: 0; background: none; font-size: 17px; font-weight: 500; text-decoration: underline; text-decoration-color: rgba(255,255,255,.35); text-underline-offset: 5px; }
 .credit { margin-top: 40px; font-size: 13px; line-height: 1.6; color: var(--low); max-width: 60ch; }

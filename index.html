@@ -124,17 +124,25 @@
     </form>
   </section>
 
-  <footer id="contact" aria-labelledby="contact-h">
-    <div class="wrap">
+  <section id="contact" aria-labelledby="contact-h">
+    <form class="slab ceramic" id="contact-form">
       <h2 id="contact-h">Talk to us</h2>
       <a class="mail" id="mail" href="mailto:Fred@vaib.co.za">Fred@vaib.co.za</a>
+      <label for="c-msg">Message</label>
+      <textarea id="c-msg" rows="4" required placeholder="What's on your mind?"></textarea>
+      <label for="c-name">Your name</label>
+      <input id="c-name" autocomplete="name" />
+      <button class="ink" type="submit">Send to us</button>
+      <p class="fine">This opens your email app with your note.</p>
+    </form>
+    <footer class="wrap">
       <div class="ends">
         <button class="plain" type="button" data-to="room">Back up to the room</button>
         <a class="plain" href="/joburg/">Walk the Joburg street</a>
       </div>
       <p class="credit">City model in the film: <a href="https://sketchfab.com/3d-models/johannesburg-city-cdb18e6c0d29434c910db1d6871dfeda" target="_blank" rel="noopener">"Johannesburg City"</a> by <a href="https://sketchfab.com/aaelick" target="_blank" rel="noopener">aaelick</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Taxi based on "2005 Toyota HiAce" by ActsOfDoge.</p>
-    </div>
-  </footer>
+    </footer>
+  </section>
 </main>
 
 <section id="holo" role="dialog" aria-modal="true" aria-labelledby="holo-title" hidden>

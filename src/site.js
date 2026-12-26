@@ -233,7 +233,7 @@ const topOf = (id) => {
   if (id === 'room') return 0;
   if (id === 'apps') return root.classList.contains('no3d') ? $('applist').offsetTop + $('journey').offsetTop - 60 : at(0);
   const y = $(id).getBoundingClientRect().top + scrollY;
-  return id === 'vision' ? y + view.vh * 0.95 : id === 'build' ? y - 60 : id === 'contact' ? root.scrollHeight : y;
+  return id === 'vision' ? y + view.vh * 0.95 : id === 'build' || id === 'contact' ? y - 60 : y;
 };
 async function ride(id) {
   if (!['room', ...PANELS.map((p) => p.id)].includes(id)) return;
@@ -295,11 +295,12 @@ function page() {
       const k = clamp((H * 0.86 - w.top) / (w.height + H * 0.28), 0, 1) * (spans.length + 6);
       spans.forEach((s, i) => s.style.setProperty('--k', clamp((k - i) / 6, 0, 1).toFixed(2)));
     }
-    const b = $('build-form').getBoundingClientRect();
-    if (b.top < H * 1.2 && b.bottom > 0) {
+    for (const f of [$('build-form'), $('contact-form')]) {
+      const b = f.getBoundingClientRect();
+      if (b.top > H * 1.2 || b.bottom < 0) continue;
       const k = clamp((H - b.top) / (H * 0.75), 0, 1);
-      $('build-form').style.setProperty('--tilt', calm ? '0deg' : `${((1 - sm(0, 1, k)) * -24).toFixed(2)}deg`);
-      $('build-form').style.setProperty('--g', `${lerp(-75, 75, clamp((H - b.top) / (H * 1.5), 0, 1)).toFixed(1)}%`);
+      f.style.setProperty('--tilt', calm ? '0deg' : `${((1 - sm(0, 1, k)) * -24).toFixed(2)}deg`);
+      f.style.setProperty('--g', `${lerp(-75, 75, clamp((H - b.top) / (H * 1.5), 0, 1)).toFixed(1)}%`);
     }
   };
   const ask = () => { if (!queued) { queued = true; requestAnimationFrame(paint); } };
@@ -339,7 +340,9 @@ function ui() {
     if (/^(INPUT|TEXTAREA)$/.test(e.target.tagName) || !$('holo').hidden || !hub || S.d > 0) return;
     if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { hub.step(e.key === 'ArrowRight' ? 1 : -1); label(); }
   });
-  $('build-form').addEventListener('submit', (e) => { e.preventDefault(); location.href = mailto('vaib: build this for me', `Hi vaib,\n\n${$('b-msg').value.trim()}\n\n${$('b-name').value.trim()}`); });
+  for (const [f, id, subject] of [['build-form', 'b', 'vaib: build this for me'], ['contact-form', 'c', 'vaib: hello']]) {
+    $(f).addEventListener('submit', (e) => { e.preventDefault(); location.href = mailto(subject, `Hi vaib,\n\n${$(`${id}-msg`).value.trim()}\n\n${$(`${id}-name`).value.trim()}`); });
+  }
 
   // sideways drags turn the ring, or the relic you're looking at; up and down stays with the page
   const pin = $('journey'), g = { on: false };
