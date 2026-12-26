@@ -1,7 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "vite",
-  "redirects": [{ "source": "/joburg", "destination": "/joburg/", "permanent": false }],
+  "redirects": [
+    { "source": "/joburg", "destination": "/joburg/", "permanent": false },
+    { "source": "/joburg/p/:file", "destination": "https://joburg-street-walk.vercel.app/p/:file", "permanent": false }
+  ],
   "rewrites": [
     { "source": "/site", "destination": "/index.html" },
     { "source": "/joburg/", "destination": "/api/joburg" },
