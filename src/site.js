@@ -7,6 +7,7 @@ import { APPS, ORDER, MUSIC, mailto } from './apps.js';
 import { makeHub } from './hub.js';
 import { makeVault, levelY, SCALE } from './vault.js';
 import * as sfx from './audio.js';
+import { films } from './films.js';
 
 const $ = (id) => document.getElementById(id);
 const root = document.documentElement;
@@ -236,7 +237,7 @@ const topOf = (id) => {
   return id === 'vision' ? y + view.vh * 0.95 : id === 'build' || id === 'contact' ? y - 60 : y;
 };
 async function ride(id) {
-  if (!['room', ...PANELS.map((p) => p.id)].includes(id)) return;
+  if (!['room', 'animation', ...PANELS.map((p) => p.id)].includes(id)) return;
   riding = 1; const no = ++rideNo;
   const y = topOf(id), far = Math.abs(y - scrollY) > view.vh * 2.6;
   if (id === 'vision') film(true);
@@ -275,6 +276,7 @@ function page() {
     vid.src = innerHeight > innerWidth ? '/media/vision-joburg-portrait.mp4' : '/media/vision-joburg.mp4';
     vid.preload = 'auto';
   };
+  films((on) => sfx.setMuted(on || !soundOn));
   const near = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { filmGo(); near.disconnect(); } }), { rootMargin: '120% 0px' });
   near.observe($('vision'));
   // the film plays while it's on screen, and from the start each time you come back to it
@@ -383,10 +385,11 @@ function label() { if (!hub) return; const i = hub.focus; if (i !== named) { nam
 function menu(on) { $('menu').hidden = !on; $('more').setAttribute('aria-expanded', String(on)); }
 
 // ---------- sound: wakes on the first tap, and can be switched off in the menu ----------
+let soundOn = true;
 function sound() {
   let muted = false;
   try { muted = localStorage.getItem('vaib-sound') === 'off'; } catch (e) {}
-  const show = () => { $('mute').setAttribute('aria-checked', String(!muted)); $('mute').querySelector('small').textContent = muted ? 'Off' : 'On'; };
+  const show = () => { soundOn = !muted; $('mute').setAttribute('aria-checked', String(!muted)); $('mute').querySelector('small').textContent = muted ? 'Off' : 'On'; };
   sfx.setMuted(muted); show();
   let awake = false;
   const wake = () => {

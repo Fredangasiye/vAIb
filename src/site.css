@@ -137,6 +137,32 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: roun
 .state span { color: rgb(255 255 255 / calc(.24 + .76 * var(--k, 1))); }
 .after { margin-top: 36px; font-size: 18px; max-width: 46ch; color: var(--mid); }
 
+/* animation: two screens that open as they arrive, and the clients' logos drifting past below */
+#animation { position: relative; background: var(--bg); padding: clamp(88px, 12vh, 140px) 0 clamp(80px, 13vh, 140px); overflow: hidden; }
+.reel { width: min(1240px, 100% - 36px); margin: 0 auto; }
+#animation h2 { font-size: clamp(32px, min(5.6vw, 9vh), 64px); line-height: 1.06; letter-spacing: -.038em; max-width: 12ch; text-wrap: balance; }
+#reels { display: grid; gap: 36px; margin-top: clamp(28px, 5vh, 56px); }
+.cel { margin: 0; }
+.screen { position: relative; aspect-ratio: 16 / 9; display: grid; place-items: center; background: radial-gradient(120% 130% at 50% 0, #1d1f23, #0d0e10 70%); clip-path: inset(18% 12% round 28px); transition: clip-path 1.1s var(--ease); }
+.in .screen { clip-path: inset(0 round 20px); }
+.screen .logo { width: 46%; height: auto; max-height: 44%; object-fit: contain; }
+.screen video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .5s; } .rolling video { opacity: 1; }
+.listen { position: absolute; left: 14px; bottom: 14px; min-height: 44px; padding: 0 18px; font-size: 15px; }
+.soon { position: absolute; bottom: 16px; left: 0; right: 0; text-align: center; font-size: 14px; color: var(--mid); }
+.cel figcaption { margin-top: 14px; font: 600 19px/1.3 var(--fd); letter-spacing: -.02em; }
+@media (min-width: 600px) { #animation h2 { max-width: none; } }
+@media (min-width: 900px) { #reels { grid-template-columns: 1fr 1fr; gap: 28px; align-items: start; } .cel:nth-child(2) { margin-top: 96px; } }
+.clients { margin-top: clamp(64px, 11vh, 120px); }
+.clients h3 { margin: 0 0 22px; font: 500 15px/1.4 var(--f); color: var(--mid); text-align: center; }
+.belt { overflow: hidden; -webkit-mask: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); mask: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); }
+.belt-run { display: flex; width: max-content; animation: belt 70s linear infinite paused; }
+.belt-run > div { display: flex; flex: none; align-items: center; }
+.clients.on .belt-run { animation-play-state: running; } .clients.held .belt-run { animation-play-state: paused; }
+@media (hover: hover) { .belt:hover .belt-run { animation-play-state: paused; } }
+.belt .logo { width: auto; margin: 0 clamp(36px, 6vw, 88px); opacity: .62; } .belt .transnet { height: 40px; } .belt .bwc { height: 58px; }
+@keyframes belt { to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) { .belt-run { width: auto; justify-content: center; } }
+
 /* build: one big ceramic panel */
 #build { position: relative; background: var(--bg); padding: 20px 18px clamp(100px, 16vh, 180px); perspective: 1400px; overflow: hidden; }
 .slab { width: min(760px, 100%); margin: 0 auto; padding: clamp(28px, 6vw, 60px); transform: rotateX(var(--tilt, 0deg)); transform-origin: 50% 0; display: flex; flex-direction: column; align-items: flex-start; }
