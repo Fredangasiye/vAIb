@@ -91,7 +91,11 @@ async function keep(email) {
     // already on the list: the first signup stays as it is
     const there = await head(path).catch(() => null);
     if (!there) throw e;
+    return console.log('signup: already on the list');
   }
+  // read it back, so a signup only counts once it is really there
+  const saved = await head(path);
+  console.log('signup saved,', saved.size, 'bytes');
 }
 
 async function form(req) {
