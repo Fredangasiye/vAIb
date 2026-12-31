@@ -28,3 +28,7 @@ the round button top right turns you back to face the stairs.
 Stand still (or only look around) for about 14 seconds and the sky turns dark: lightning,
 thunder, and Fred's storm footage (`public/media/storm.mp4`, cropped to the sky) playing far off.
 Climbing brings the calm back. `?storm=1` starts it straight away.
+
+## /skill
+
+`api/skill.js` asks for an email address before handing over the 3D world skill. Signups are single files in the private Blob store `vaib-skill-signups` (Vercel, Storage). The skill is locked in `private/`; after changing it, run `SKILL_GATE_KEY=... node tools/lock-skill.mjs <file>`.
