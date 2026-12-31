@@ -9,7 +9,9 @@ import { put, head } from '@vercel/blob';
 const DAY = 864e5;
 // MailerLite's public sign-up address for the "vaib skill" form. It sends the email with the link and handles leaving the list. Empty = off.
 const LIST = process.env.MAILERLITE_FORM_URL || '';
-const CONSENT = "By signing up you agree to get emails from vaib about our skills, apps and videos. You can leave the list at any time.";
+const NOTE = "Just your skill link, no spam. Maybe one email one day, with something really good or free.";
+const TERMS = "By signing up you agree to these emails from vaib, sent with MailerLite. Unsubscribe any time.";
+const CONSENT = `${NOTE} ${TERMS}`; // kept with each signup
 const sub = (name) => Buffer.from(hkdfSync('sha256', process.env.SKILL_GATE_KEY || '', '', name, 32));
 const sign = (until) => createHmac('sha256', sub('link')).update(String(until)).digest('base64url');
 const ticket = () => { const until = Date.now() + DAY; return `${until}.${sign(until)}`; };
@@ -42,7 +44,7 @@ form{margin-top:22px;display:grid;gap:8px;max-width:460px}label{font-size:15px;f
 input[type=email]{width:100%;min-height:54px;padding:0 16px;border:1.5px solid var(--line);border-radius:14px;background:#fff;color:var(--ink);font:inherit;font-size:18px}
 .go{display:flex;align-items:center;justify-content:center;min-height:54px;margin-top:4px;padding:0 24px;border:0;border-radius:27px;background:var(--blue);color:#fff;font-family:inherit;font-weight:600;font-size:17px;line-height:1.2;letter-spacing:-.01em;text-decoration:none;cursor:pointer}
 .go[disabled]{opacity:.6}:focus-visible{outline:2.5px solid var(--blue);outline-offset:3px}
-.fine{font-size:14px;line-height:1.5;color:var(--mid);max-width:52ch}.fine a,.more a{color:var(--blue)}
+.fine{font-size:14px;line-height:1.5;color:var(--mid);max-width:52ch}.note{color:var(--ink);font-size:15px}.fine a,.more a{color:var(--blue)}
 .err{padding:12px 14px;border-radius:12px;background:#ffeceb;color:#8d0d12;font-size:16px}
 .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
 ol{margin-top:22px;padding-left:22px;display:grid;gap:10px;max-width:46ch}.more{margin-top:26px}
@@ -61,9 +63,9 @@ ${error ? `<p class="err" role="alert">${esc(error)}</p>` : ''}
 <label for="email">Your email</label>
 <input id="email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" required maxlength="254" placeholder="you@example.com" value="${esc(email)}">
 <div class="hp" aria-hidden="true"><label>Leave this empty<input name="company" tabindex="-1" autocomplete="off"></label></div>
-<p class="fine">${CONSENT}${LIST ? " We'll send one email to confirm your address, then the skill link." : ''}</p>
+<p class="fine note">${NOTE}</p>
 <button class="go" type="submit">Get the free skill</button>
-<p class="fine">We keep only your email address and when you signed up, ${LIST ? 'and MailerLite sends our emails for us. To be removed, tap unsubscribe in any email or write to' : "and we don't share it. To be removed, write to"} <a href="mailto:Fred@vaib.co.za?subject=Take%20me%20off%20the%20list">Fred@vaib.co.za</a>.</p>
+<p class="fine">${TERMS}</p>
 </form></div></main>
 <script>document.querySelector('form').addEventListener('submit',function(e){var b=e.target.querySelector('.go');setTimeout(function(){b.disabled=true;b.textContent='One moment'},0)});addEventListener('pageshow',function(){var b=document.querySelector('.go');b.disabled=false;b.textContent='Get the free skill'})</script>`);
 
