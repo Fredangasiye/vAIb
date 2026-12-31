@@ -61,19 +61,19 @@ ${error ? `<p class="err" role="alert">${esc(error)}</p>` : ''}
 <label for="email">Your email</label>
 <input id="email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" required maxlength="254" placeholder="you@example.com" value="${esc(email)}">
 <div class="hp" aria-hidden="true"><label>Leave this empty<input name="company" tabindex="-1" autocomplete="off"></label></div>
-<p class="fine">${CONSENT}</p>
+<p class="fine">${CONSENT}${LIST ? " We'll send one email to confirm your address, then the skill link." : ''}</p>
 <button class="go" type="submit">Get the free skill</button>
-<p class="fine">We keep only your email address and when you signed up, and MailerLite sends our emails for us. To be removed, use the link in any email or write to <a href="mailto:Fred@vaib.co.za?subject=Take%20me%20off%20the%20list">Fred@vaib.co.za</a>.</p>
+<p class="fine">We keep only your email address and when you signed up, ${LIST ? 'and MailerLite sends our emails for us. To be removed, tap unsubscribe in any email or write to' : "and we don't share it. To be removed, write to"} <a href="mailto:Fred@vaib.co.za?subject=Take%20me%20off%20the%20list">Fred@vaib.co.za</a>.</p>
 </form></div></main>
 <script>document.querySelector('form').addEventListener('submit',function(e){var b=e.target.querySelector('.go');setTimeout(function(){b.disabled=true;b.textContent='One moment'},0)});addEventListener('pageshow',function(){var b=document.querySelector('.go');b.disabled=false;b.textContent='Get the free skill'})</script>`);
 
-const readyPage = (t) => page('Your skill is ready | vaib', `
+const readyPage = (t, fresh) => page('Your skill is ready | vaib', `
 <main class="done">${PIC}<div>
 <h1>Your skill is ready</h1>
 <p class="lead">The download starts by itself. If it doesn't, tap the button.</p>
 <a class="go" href="/skill/file?t=${encodeURIComponent(t)}">Download the skill</a>
 <ol><li>Save the file, walkable-3d-world.skill.</li><li>Add it to Claude as a skill.</li><li>Ask Claude to build a 3D street of your own place.</li></ol>
-<p class="more">Want one built for your business? <a href="/site">See what we make</a>.</p>
+${LIST && fresh ? '<p class="more">We also sent you an email. Confirm your address there and the link comes to your inbox, so you can open it on your computer.</p>\n' : ''}<p class="more">Want one built for your business? <a href="/site">See what we make</a>.</p>
 </div></main>
 <script>setTimeout(function(){location.href=document.querySelector('.go').href},900)</script>`, '<meta name="robots" content="noindex">');
 
@@ -136,7 +136,11 @@ export default async function handler(req, res) {
     res.setHeader('Content-Length', file.length); res.setHeader('Cache-Control', 'private, no-store'); res.setHeader('X-Robots-Tag', 'noindex');
     return res.end(req.method === 'HEAD' ? undefined : file);
   }
-  if (step === 'ready') return good(t) ? html(200, readyPage(t)) : go('/skill');
+  if (step === 'get') { // the button in our email: never runs out, each tap gets a fresh one-day link
+    const a = Buffer.from(String(url.searchParams.get('k') || '')), b = Buffer.from(process.env.SKILL_MAIL_KEY || '');
+    return go(b.length && a.length === b.length && timingSafeEqual(a, b) ? `/skill/ready?t=${encodeURIComponent(ticket())}` : '/skill');
+  }
+  if (step === 'ready') return good(t) ? html(200, readyPage(t, url.searchParams.has('new'))) : go('/skill');
   if (req.method !== 'POST') return html(200, formPage());
 
   const f = await form(req), email = String(f.email || '').trim().toLowerCase();
@@ -148,5 +152,5 @@ export default async function handler(req, res) {
     return html(503, formPage('Something went wrong on our side. Please try once more.', email));
   }
   await pass(email);
-  return go(`/skill/ready?t=${encodeURIComponent(ticket())}`);
+  return go(`/skill/ready?new=1&t=${encodeURIComponent(ticket())}`);
 }
