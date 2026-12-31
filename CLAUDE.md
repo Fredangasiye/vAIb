@@ -4,7 +4,7 @@ Fred's site for selling custom AI apps. Static Vite build, no framework: three.j
 
 - `index.html`: the two-pill entrance and the whole site. `/site` opens past the entrance.
 - `src/door.js`: entrance. `src/site.js`: page, scrolling, menu, forms, overlay. `src/room.js`: the white 3D room. `src/vault.js`: the six relics below it (`src/artifacts.js` draws them). `src/apps.js`: app texts, order, email address, `WHATSAPP` (digits only; empty means email alone).
-- `api/joburg.js` and `vercel.json`: `/joburg/` serves the separate street project; `/skill` downloads `public/downloads/walkable-3d-world.skill`. Keep `/skill` working, it is in a YouTube description.
+- `api/joburg.js` and `vercel.json`: `/joburg/` serves the separate street project; `/skill` is the email signup in front of the 3D world skill (`api/skill.js`; signups are single files in the private Blob store `vaib-skill-signups`, the skill is locked in `private/`, relock with `tools/lock-skill.mjs`). Keep `/skill` working, it is in a YouTube description, and never put the unlocked file in this public repo.
 - `stairway.html`, `src/main.js`, `src/hub.js`, `src/post.js`, `src/style.css`: the old staircase, dark, kept but not built.
 - Branch `vaib-films`: unfinished animation section and client logos (white logos: need dark versions on this theme).
 
