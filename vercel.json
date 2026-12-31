@@ -15,6 +15,10 @@
   ],
   "rewrites": [
     {
+      "source": "/skill",
+      "destination": "/downloads/walkable-3d-world.skill"
+    },
+    {
       "source": "/site",
       "destination": "/index.html"
     },
@@ -34,6 +38,19 @@
         {
           "key": "x-vercel-skip-toolbar",
           "value": "1"
+        }
+      ]
+    },
+    {
+      "source": "/(skill|downloads/walkable-3d-world.skill)",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/zip"
+        },
+        {
+          "key": "Content-Disposition",
+          "value": "attachment; filename=\"walkable-3d-world.skill\""
         }
       ]
     }
