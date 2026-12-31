@@ -1,5 +1,8 @@
 // The six finds on the stairway, in the order you meet them.
 export const FRED_EMAIL = 'Fred@vaib.co.za';
+// Digits only, with the country code (27821234567). While this is empty the site offers email alone;
+// fill it in and every form gets a WhatsApp button as its first choice.
+export const WHATSAPP = '';
 
 export const APPS = {
   career: {
@@ -92,3 +95,6 @@ export const ORDER = ['career', 'mayor', 'fsu', 'lobola', 'podium', 'camcat'];
 export function mailto(subject, body = '') {
   return `mailto:${FRED_EMAIL}?subject=${encodeURIComponent(subject)}${body ? `&body=${encodeURIComponent(body)}` : ''}`;
 }
+// for people whose computer has no email app set up
+export const gmail = (subject, body = '') => `https://mail.google.com/mail/?view=cm&fs=1&to=${FRED_EMAIL}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+export const whatsapp = (text) => `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(text)}`;

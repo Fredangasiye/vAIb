@@ -10,7 +10,7 @@ if kind=='red':
     im=im.crop((int(cx-cw/2),int(h*0.03),int(cx+cw/2),int(h*0.03+ch)))
     dark,mid,hi=(0.045,0.0,0.002),(0.86,0.035,0.03),(1.0,0.78,0.70)
 else:
-    im=Image.open(D+'room-tall.webp').convert('RGB'); w,h=im.size; cw=w*0.68; ch=cw*H/(2*R); cy=h*0.60
+    im=Image.open('/home/claude/vaib/tools/pill-room.webp').convert('RGB'); w,h=im.size; cw=w*0.68; ch=cw*H/(2*R); cy=h*0.60
     im=im.crop((int(w/2-cw/2),int(cy-ch*0.5),int(w/2+cw/2),int(cy+ch*0.5)))
     dark,mid,hi=(0.0,0.006,0.05),(0.02,0.16,0.95),(0.72,0.93,1.0)
 a=np.asarray(im.resize((1000,int(1000*im.size[1]/im.size[0])),Image.LANCZOS)).astype(float)/255

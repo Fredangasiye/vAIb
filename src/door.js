@@ -1,5 +1,4 @@
 // The front of vaib: two doors. Nothing 3D is fetched until one is chosen.
-import '@fontsource/sora/400.css';
 import '@fontsource/sora/600.css';
 import '@fontsource-variable/inter/index.css';
 
@@ -15,7 +14,7 @@ function correct() {
   setTimeout(() => root.classList.add('struck'), 700);
 }
 
-async function enterSite(fromDoor) {
+async function enterSite(fromDoor, then) {
   if (fromDoor) {
     root.classList.add('to-site');
     history.pushState({ site: 1 }, '', `/site${location.search}`);
@@ -25,7 +24,7 @@ async function enterSite(fromDoor) {
   root.classList.remove('at-door');
   root.classList.add('in-site');
   scrollTo(0, 0);
-  try { (await go).start(); } catch (e) { console.error(e); root.classList.add('no3d'); }
+  try { const m = await go; m.start(); if (then) then(m); } catch (e) { console.error(e); root.classList.add('no3d'); }
 }
 
 // behind the pills, faint figures fall: Joburg's own coordinates on the red side, vaib on the blue
@@ -50,8 +49,8 @@ function rain() {
       for (let j = 0; j < k.n; j++) {
         const y = Math.floor(k.y / STEP) * STEP - j * STEP;
         if (y < 0 || y > floor) continue;
-        const a = (1 - j / k.n) * (1 - y / floor) * (j ? 0.34 : 0.75);
-        g.fillStyle = red ? `rgba(255,86,78,${a})` : `rgba(92,146,255,${a})`;
+        const a = (1 - j / k.n) * (1 - y / floor) * (j ? 0.26 : 0.6);
+        g.fillStyle = red ? `rgba(200,20,24,${a})` : `rgba(21,87,255,${a})`;
         g.fillText(word[(Math.floor(y / STEP) + k.o) % word.length], k.x, y);
       }
     }
@@ -80,6 +79,7 @@ else {
 }
 const plain = (e) => e.metaKey || e.ctrlKey || e.shiftKey || e.button;
 $('go-site').addEventListener('click', (e) => { if (plain(e)) return; e.preventDefault(); enterSite(true); });
+$('door-quote').addEventListener('click', () => enterSite(true, (m) => m.quote()));
 $('go-street').addEventListener('click', (e) => {
   if (plain(e)) return;
   e.preventDefault();

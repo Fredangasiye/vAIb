@@ -1,0 +1,18 @@
+# vaib.co.za
+
+Fred's site for selling custom AI apps. Static Vite build, no framework: three.js for the 3D, plain JS and CSS for the rest.
+
+- `index.html`: the two-pill entrance and the whole site. `/site` opens past the entrance.
+- `src/door.js`: entrance. `src/site.js`: page, scrolling, menu, forms, overlay. `src/room.js`: the white 3D room. `src/vault.js`: the six relics below it (`src/artifacts.js` draws them). `src/apps.js`: app texts, order, email address, `WHATSAPP` (digits only; empty means email alone).
+- `api/joburg.js` and `vercel.json`: `/joburg/` serves the separate street project; `/skill` downloads `public/downloads/walkable-3d-world.skill`. Keep `/skill` working, it is in a YouTube description.
+- `stairway.html`, `src/main.js`, `src/hub.js`, `src/post.js`, `src/style.css`: the old staircase, dark, kept but not built.
+- Branch `vaib-films`: unfinished animation section and client logos (white logos: need dark versions on this theme).
+
+## Rules
+- White page, ink text, one blue (`#1557ff`, the blue pill). Rich colour only in the pills, the relics and the film. Sora and Inter.
+- Scrolling: the picture is tied to `scrollY` (`read()` in site.js). No dead zones, no page snapping, nothing that moves the page by itself except a tap on a button. No bloom or other finishing passes: phones need the time.
+- Quote joke stays, once a visit. Entrance wording stays. Only facts already on the site: no invented clients, reviews, numbers or prices.
+- Repo is public: no licensed street models, no client originals.
+
+## Build, test, deploy
+`npm ci`, `npx vite build`, `npx vite preview`. `npm run build` also fetches the song. `?q=low|mid|high` sets quality, `?dbg=1` exposes `window.__site`. Vercel project `vaib-stairway`; production serves branch `vaib-one`. A push gives a preview, production is a separate deploy on Fred's yes.

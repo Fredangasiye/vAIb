@@ -3,12 +3,16 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-<meta name="theme-color" content="#050506" />
+<meta name="theme-color" content="#ffffff" />
 <title>vaib · AI apps built in Joburg</title>
 <meta name="description" content="vaib builds custom AI apps for your business. Walk our vision of Joburg in 3D, or go straight to our apps." />
 <meta property="og:title" content="vaib · AI apps built in Joburg" />
 <meta property="og:description" content="Walk our vision of Joburg in 3D, or go straight to our apps." />
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23000'/%3E%3Cpath d='M10 22l9 22 9-22' stroke='%23fff' stroke-width='5' fill='none' stroke-linejoin='round'/%3E%3Cpath d='M34 44l9-26 9 26M37.500 35h11' stroke='%2338e1ff' stroke-width='5' fill='none' stroke-linejoin='round'/%3E%3C/svg%3E" />
+<meta property="og:type" content="website" />
+<meta property="og:url" content="https://vaib.co.za/" />
+<meta property="og:image" content="https://vaib.co.za/door/share.jpg" />
+<meta name="twitter:card" content="summary_large_image" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23fff'/%3E%3Cpath d='M10 22l9 22 9-22' stroke='%230c0f13' stroke-width='5' fill='none' stroke-linejoin='round'/%3E%3Cpath d='M34 44l9-26 9 26M37.500 35h11' stroke='%231557ff' stroke-width='5' fill='none' stroke-linejoin='round'/%3E%3C/svg%3E" />
 <link rel="preload" as="image" href="/door/pill-red.webp" />
 <link rel="preload" as="image" href="/door/pill-blue.webp" />
 <link rel="stylesheet" href="/src/site.css" />
@@ -24,7 +28,11 @@
 <!-- The two doors -->
 <div id="door">
   <canvas id="rain" aria-hidden="true"></canvas>
-  <h1 class="sr">vaib. We build custom AI apps for your business.</h1>
+  <div class="door-top">
+    <span class="wordmark" aria-label="vaib">v<b>AI</b>b</span>
+    <button class="quote" id="door-quote" type="button">Get a quote</button>
+    <h1>We build custom AI apps for your business.</h1>
+  </div>
   <a class="half left" id="go-street" href="/joburg/" aria-label="Enter our vision of Joburg, a 3D street">
     <span class="pill" aria-hidden="true"><img src="/door/pill-red.webp" width="700" height="1480" alt="" /></span>
     <span class="world" aria-hidden="true"></span>
@@ -74,7 +82,10 @@
   <section id="journey" aria-label="The room and our apps">
     <div class="pin" id="pin">
       <div id="roomui">
-        <p id="offer">We build custom AI apps for your business.</p>
+        <div id="offer">
+          <h2>We build custom AI apps for your business.</h2>
+          <p>Tell us the problem. We'll come back to you with a plan and a price.</p>
+        </div>
         <div class="turn">
           <button class="hx" id="prev" type="button" aria-label="Previous panel"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg></button>
           <button class="hgo" id="open" type="button">Our apps</button>
@@ -85,8 +96,8 @@
       <div id="tilewrap">
         <article id="tile" class="ceramic">
           <h2 id="t-name"></h2>
-          <p id="t-line"></p>
-          <div class="acts"><a class="ink" id="t-try" target="_blank" rel="noopener"></a><button class="ink ghost" id="t-more" type="button">What it does</button></div>
+          <p><span id="t-line"></span> <button class="textlink" id="t-more" type="button">What it does</button></p>
+          <div class="acts"><button class="ink go" id="t-get" type="button">Get one like it</button><a class="ink ghost" id="t-try" target="_blank" rel="noopener"></a></div>
         </article>
         <div id="dots" role="group" aria-label="Choose an app"></div>
       </div>
@@ -118,12 +129,18 @@
   <section id="build" aria-labelledby="build-h">
     <form class="slab ceramic" id="build-form">
       <h2 id="build-h">What should we build for you?</h2>
+      <p class="lead">Describe the app or the problem, and we'll come back to you with a plan and a price.</p>
+      <fieldset class="kinds"><legend>What you need</legend>
+        <label><input type="radio" name="b-kind" value="An app" />An app</label>
+        <label><input type="radio" name="b-kind" value="A website" />A website</label>
+        <label><input type="radio" name="b-kind" value="A chatbot" />A chatbot</label>
+        <label><input type="radio" name="b-kind" value="Not sure yet" />Not sure yet</label>
+      </fieldset>
       <label for="b-msg">Your idea</label>
       <textarea id="b-msg" rows="4" required placeholder="A bot that answers my customers on WhatsApp…"></textarea>
       <label for="b-name">Your name</label>
       <input id="b-name" autocomplete="name" />
-      <button class="ink" type="submit">Send to us</button>
-      <p class="fine">This opens your email app with your note to Fred@vaib.co.za.</p>
+      <div class="send"></div>
     </form>
   </section>
 
@@ -135,13 +152,13 @@
       <textarea id="c-msg" rows="4" required placeholder="What's on your mind?"></textarea>
       <label for="c-name">Your name</label>
       <input id="c-name" autocomplete="name" />
-      <button class="ink" type="submit">Send to us</button>
-      <p class="fine">This opens your email app with your note.</p>
+      <div class="send"></div>
     </form>
     <footer class="wrap">
       <div class="ends">
         <button class="plain" type="button" data-to="room">Back up to the room</button>
         <a class="plain" href="/joburg/">Walk the Joburg street</a>
+        <a class="plain" href="/skill">Download our free 3D world skill</a>
       </div>
       <p class="credit">City model in the film: <a href="https://sketchfab.com/3d-models/johannesburg-city-cdb18e6c0d29434c910db1d6871dfeda" target="_blank" rel="noopener">"Johannesburg City"</a> by <a href="https://sketchfab.com/aaelick" target="_blank" rel="noopener">aaelick</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Taxi based on "2005 Toyota HiAce" by ActsOfDoge.</p>
     </footer>

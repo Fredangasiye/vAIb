@@ -2,10 +2,9 @@
 import * as THREE from 'three';
 import { FontLoader } from 'three/examples/jsm/loaders/FontLoader.js';
 import '@fontsource/sora/500.css';
-import '@fontsource/jetbrains-mono/500.css';
-import { APPS, ORDER, MUSIC, mailto } from './apps.js';
-import { makeHub } from './hub.js';
-import { makeVault, levelY, SCALE } from './vault.js';
+import { APPS, ORDER, MUSIC, WHATSAPP, mailto, gmail, whatsapp } from './apps.js';
+import { makeRoom } from './room.js';
+import { makeVault, levelY } from './vault.js';
 import * as sfx from './audio.js';
 
 const $ = (id) => document.getElementById(id);
@@ -33,10 +32,10 @@ function measure() {
   view.vh = $('pin').offsetHeight || innerHeight; // the short height, bar showing
 }
 
-// the journey in screens: a short hold in the room, the way down through the floor, then the six levels
-const HOLD = 0.06, DROP = 1.35, LEVEL = 0.85;
-const LEN = HOLD + DROP + LEVEL * ORDER.length;
-const at = (i) => (HOLD + DROP + LEVEL * (i + 0.36)) * view.vh; // where app i sits still
+// The journey in screens. Every stop, the room first and then the six apps, is the same short swipe from the next.
+const STOP = 0.74, STOPS = ORDER.length;
+const LEN = STOP * STOPS + 0.12;
+const at = (i) => (i + 1) * STOP * view.vh; // where app i sits still
 
 let started = false, hub = null, vault = null, renderer = null;
 export function start() {
@@ -56,34 +55,34 @@ function pickTier() {
   let level = coarse ? 'mid' : 'high';
   if (mem <= 2 || cores <= 2) level = 'low';
   if (['low', 'mid', 'high'].includes(qs.get('q'))) level = qs.get('q');
-  return { level, post: level !== 'low', dpr: Math.min(devicePixelRatio || 1, level === 'low' ? 1.5 : 2) };
+  return { level, dpr: Math.min(devicePixelRatio || 1, level === 'low' ? 1.5 : 2) };
 }
 function no3d() {
   root.classList.add('no3d');
   $('stage').classList.remove('on');
   $('journey').style.height = '';
-  $('applist').innerHTML = ORDER.map((k) => { const a = APPS[k]; return `<li class="ceramic"><h2>${a.name}</h2><p>${a.line}</p><div class="acts">${tryLink(a)}<button class="ink ghost" type="button" data-app="${k}">What it does</button></div></li>`; }).join('');
+  $('applist').innerHTML = ORDER.map((k) => { const a = APPS[k]; return `<li class="ceramic"><h2>${a.name}</h2><p>${a.line} <button class="textlink" type="button" data-app="${k}">What it does</button></p><div class="acts"><button class="ink go" type="button" data-get="${k}">Get one like it</button>${tryLink(a)}</div></li>`; }).join('');
   $('applist').querySelectorAll('[data-app]').forEach((b) => b.addEventListener('click', () => openHolo('app', b.dataset.app)));
+  $('applist').querySelectorAll('[data-get]').forEach((b) => b.addEventListener('click', () => openHolo('form', b.dataset.get)));
 }
-const tryLink = (a) => (a.url ? `<a class="ink" href="${a.url}" target="_blank" rel="noopener">Try it live</a>` : `<a class="ink" href="${demo(a)}">Ask for a demo</a>`);
+const tryLink = (a) => (a.url ? `<a class="ink ghost" href="${a.url}" target="_blank" rel="noopener">Try it live</a>` : `<a class="ink ghost" href="${demo(a)}">Ask for a demo</a>`);
 const demo = (a) => mailto(`vaib: ${a.name} demo`, `Hi vaib,\n\nI'd like to see a demo of ${a.name}.\n\n`);
 
 async function room() {
   measure();
   const tier = pickTier();
-  renderer = new THREE.WebGLRenderer({ antialias: !tier.post, powerPreference: 'high-performance' });
+  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(tier.dpr);
   renderer.setSize(view.w, view.h);
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMapping = THREE.NeutralToneMapping;
   $('stage').appendChild(renderer.domElement);
   renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); no3d(); renderer = null; });
-  const fonts = Promise.race([Promise.all(['600 56px Sora', '500 30px "Inter Variable"', '500 22px "JetBrains Mono"'].map((f) => document.fonts.load(f))), new Promise((r) => setTimeout(r, 1500))]).catch(() => {});
+  const fonts = Promise.race([Promise.all(['600 56px Sora', '450 30px "Inter Variable"'].map((f) => document.fonts.load(f))), new Promise((r) => setTimeout(r, 1500))]).catch(() => {});
   const [font] = await Promise.all([new FontLoader().loadAsync('/assets/inter_semibold.json'), fonts]);
-  hub = makeHub(renderer, tier, font, { options: PANELS, view });
-  vault = makeVault(hub.scene, hub.power, tier);
+  hub = makeRoom(renderer, tier, font, { options: PANELS, view });
+  vault = makeVault(hub.scene);
   hub.setRig(rig);
-  hub.powerUp();
-  hub.update(0.016, 0); hub.render(0);
+  hub.update(0.016, 0); hub.render();
   $('stage').classList.add('on');
   loop();
   // relics arrive one by one while the visitor looks round the room
@@ -92,17 +91,24 @@ async function room() {
   setTimeout(more, scrollY > 200 ? 0 : 900);
 }
 
-// ---------- where you are on the page, eased ----------
-const S = { p: 0, raw: 0, d: 0, s: -1, level: 0, on: 0 };
+// ---------- where you are on the page ----------
+// The picture is tied to the page itself: it moves the moment the page does, and as fast. Between stops it runs a
+// little quicker and near a stop a little slower, but it never stands still under a moving finger. Only when the page
+// has been still for a moment does the picture ease over to the nearest stop, so nothing is left half turned.
+const S = { raw: 0, j: 0, d: 0, level: 0, on: 0 };
 const spin = { a: 0, v: 0 };
+let movedAt = 0, touching = false;
+const warp = (j) => j - 0.55 * Math.sin(2 * Math.PI * j) / (2 * Math.PI);
 function read(dt) {
-  S.raw = scrollY / view.vh;
-  S.p = calm || Math.abs(S.raw - S.p) > 4 ? S.raw : damp(S.p, S.raw, coarse ? 14 : 9, dt);
-  S.d = clamp((S.p - HOLD) / DROP, 0, 1);
-  S.s = clamp((S.p - HOLD - DROP) / LEVEL, 0, ORDER.length - 0.001);
-  const i = Math.floor(S.s), f = S.s - i;
-  S.level = i === ORDER.length - 1 ? i : i + sm(0.7, 1, f);
-  S.on = sm(0.25, 0.7, S.d);
+  const raw = clamp(scrollY / view.vh / STOP, 0, STOPS), now = performance.now();
+  if (Math.abs(raw - S.raw) > 0.0005) movedAt = now;
+  S.raw = raw;
+  const still = !touching && !riding && now - movedAt > 160;
+  const want = still ? Math.round(raw) : warp(raw);
+  S.j = calm || Math.abs(want - S.j) > 2.5 ? want : damp(S.j, want, still ? 7 : coarse ? 45 : 26, dt);
+  S.d = clamp(S.j, 0, 1);
+  S.level = clamp(S.j - 1, 0, STOPS - 1);
+  S.on = sm(0.2, 0.6, S.d);
 }
 
 // the camera leaves the room's own pose, sinks through the glass floor, and rides down the shaft
@@ -111,7 +117,7 @@ const wide = () => view.w >= 760 && view.w >= view.h;
 function rig(cam, aim, dt, t) {
   const d = S.d;
   if (d <= 0) { if (cam.view && cam.view.enabled) cam.clearViewOffset(); return; }
-  const k = d * d * (3 - 2 * d);
+  const k = d;
   const y = levelY(S.level);
   const dist = wide() ? 6.6 : 7.4;
   eye.set(Math.sin(t * 0.13) * 0.12 * (1 - k), lerp(cam.position.y, y + 0.5, k), lerp(cam.position.z, dist, sm(0, 0.8, d)));
@@ -127,10 +133,11 @@ function rig(cam, aim, dt, t) {
 rig.after = (cam) => {
   if (S.d <= 0 || !hub) return;
   cam.updateMatrixWorld();
-  const c = sm(0.04, 0.5, S.d), turn = sm(0.74, 0.88, S.d);
+  const c = sm(0, 0.5, S.d), turn = sm(0.6, 0.76, S.d);
   hub.cards.forEach((m, i) => {
-    if (i !== hub.focus) { m.visible = m.visible && S.d < 0.6; return; }
-    m.visible = turn < 0.99;
+    const u = m.userData;
+    if (i !== hub.focus) { m.visible = m.visible && S.d < 0.5; u.floorShade.visible = m.visible; return; }
+    m.visible = turn < 0.99; u.floorShade.visible = S.d < 0.25;
     if (!m.visible) return;
     // where the page's own tile will be, as a point in front of the camera
     const r = tileBox(), z = 5;
@@ -155,40 +162,49 @@ function loop() {
   const step = (ms) => {
     if (!renderer) return;
     requestAnimationFrame(step);
-    const dt = Math.min(qs.has('dbg') ? 1 : 0.05, (ms - last) / 1000 || 0.016), t = ms / 1000;
+    const gap = (ms - last) / 1000 || 0.016, dt = Math.min(qs.has('dbg') ? 1 : 0.05, gap), t = ms / 1000;
     last = ms;
     read(dt);
     const here = scrollY < $('journey').offsetHeight && root.classList.contains('in-site');
     $('stage').classList.toggle('rest', !here);
     if (!here) return;
+    pace(gap);
     tile();
     if (!spin.held) { spin.a += spin.v * dt; spin.v *= Math.exp(-2.4 * dt); }
-    vault.update(dt, t, S.level, (i) => (i === shown ? spin.a : 0) - (S.s - i - 0.36) * 1.7 + (reveal(i)), S.on);
-    hub.setGlow(1 - S.on * 0.72); // the word burns; the relics are only lit
+    vault.update(dt, t, S.level, (i) => (i === shown ? spin.a : 0) - (S.level - i) * 2.4 + reveal(i), S.on);
     hub.update(dt, t);
-    hub.render(t);
+    hub.render();
   };
   requestAnimationFrame(step);
 }
 const reveal = (i) => (i === 0 ? (1 - S.on) * -1.6 : 0);
 
+// if this phone or computer can't draw the room in time, draw it a little softer rather than late
+let slow = 0, frames = 0;
+function pace(gap) {
+  if (gap > 0.25 || document.hidden) return;
+  frames++; if (gap > 0.0215) slow++;
+  if (frames < 60) return;
+  const dpr = renderer.getPixelRatio();
+  if (slow > 30 && dpr > 1) renderer.setPixelRatio(Math.max(1, dpr * 0.8));
+  frames = slow = 0;
+}
+
 // ---------- the tile: one ceramic panel that turns over to the next app ----------
 let shown = -1, sung = -1;
 function tile() {
-  const i = Math.floor(S.s), f = S.s - i, lastOne = i === ORDER.length - 1;
-  let n = i, a = 0;
-  if (S.d < 1) a = (1 - sm(0.88, 1, S.d)) * 90;
-  else if (!lastOne && f > 0.72) { if (f < 0.86) a = -sm(0.72, 0.86, f) * 90; else { n = i + 1; a = (1 - sm(0.86, 1, f)) * 90; } }
+  // w: how far you are from the app in front, from half a stop above it to half a stop below
+  const n = Math.round(S.level), w = S.d < 1 ? S.d - 1 : S.level - n;
   if (n !== shown) fill(n);
-  const el = $('tilewrap');
-  el.style.visibility = a > 89 ? 'hidden' : 'visible';
-  $('tile').style.transform = `rotateX(${a.toFixed(2)}deg)`;
-  $('tile').style.setProperty('--g', `${(lerp(-70, 70, clamp((f - 0) / 0.86, 0, 1))).toFixed(1)}%`);
-  $('dots').style.opacity = S.d < 1 ? sm(0.9, 1, S.d) : 1;
-  const ui = 1 - sm(0.03, 0.22, S.d);
+  const a = S.d < 1 ? (1 - sm(0.74, 1, S.d)) * 90 : w * -180, el = $('tilewrap');
+  el.style.visibility = Math.abs(a) > 88 ? 'hidden' : 'visible';
+  $('tile').style.transform = S.d < 1 ? `rotateX(${a.toFixed(2)}deg)` : `translateY(${(w * -90).toFixed(1)}px) rotateX(${a.toFixed(2)}deg)`;
+  $('tile').style.setProperty('--g', `${(w * 130).toFixed(1)}%`);
+  $('dots').style.opacity = S.d < 1 ? sm(0.8, 1, S.d) : 1;
+  const ui = 1 - sm(0.02, 0.3, S.d);
   $('roomui').style.opacity = ui; $('roomui').style.visibility = ui < 0.02 ? 'hidden' : 'visible';
-  if (S.d > 0.02 && !riding && hub.focus !== 0) hub.goTo(0);
-  const k = Math.round((S.d < 1 ? S.d * 0.3 : 0.3 + (S.s / ORDER.length) * 0.7) * 20) / 20;
+  if (S.d > 0.02 && !riding && hub.focus !== 0) { hub.goTo(0); label(); }
+  const k = Math.round((S.d < 1 ? S.d * 0.3 : 0.3 + (S.level / STOPS) * 0.7) * 20) / 20;
   if (k !== sung) { sung = k; if (k === 0) sfx.hubSound(true); else { sfx.hubSound(false); sfx.vault(k); } }
 }
 function fill(n) {
@@ -233,31 +249,30 @@ const topOf = (id) => {
   if (id === 'room') return 0;
   if (id === 'apps') return root.classList.contains('no3d') ? $('applist').offsetTop + $('journey').offsetTop - 60 : at(0);
   const y = $(id).getBoundingClientRect().top + scrollY;
-  return id === 'vision' ? y + view.vh * 0.95 : id === 'build' || id === 'contact' ? y - 60 : y;
+  return id === 'vision' ? y + view.vh * 0.62 : y;
 };
 async function ride(id) {
   if (!['room', ...PANELS.map((p) => p.id)].includes(id)) return;
   riding = 1; const no = ++rideNo;
   const y = topOf(id), far = Math.abs(y - scrollY) > view.vh * 2.6;
   if (id === 'vision') film(true);
-  if (id === 'apps' && scrollY < view.vh * 0.5) { sfx.whoosh(2, 0.3, false); await glideTo(y, 2600); }
-  else if (!far) await glideTo(y, 900);
+  if (id === 'apps' && scrollY < view.vh * 0.5) { sfx.whoosh(2, 0.3, false); await glideTo(y, 1250); }
+  else if (!far) await glideTo(y, 700);
   else {
     // start the move, pass through the dark, and arrive already slowing down
     const dir = Math.sign(y - scrollY);
     sfx.whoosh(1.6, 0.3, dir < 0);
     const inRoom = scrollY < view.vh * 0.5;
-    const out = glideTo(scrollY + dir * view.vh * (inRoom ? 1.05 : 0.5), inRoom ? 1300 : 420, (x) => x * x);
-    await new Promise((r) => setTimeout(r, calm ? 0 : inRoom ? 900 : 60));
+    const out = glideTo(scrollY + dir * view.vh * (inRoom ? 0.6 : 0.4), inRoom ? 620 : 300, (x) => x * x);
+    await new Promise((r) => setTimeout(r, calm ? 0 : inRoom ? 330 : 40));
     if (no !== rideNo || !riding) return;
-    await veil(1, 340); await out;
+    await veil(1, 240); await out;
     if (no !== rideNo || !riding) { $('veil').style.opacity = 0; return; }
     const y2 = topOf(id), max = root.scrollHeight - innerHeight;
-    scrollTo(0, clamp(y2 - dir * view.vh * (id === 'room' ? 0.9 : 0.55), 0, max));
-    S.p = scrollY / view.vh;
+    scrollTo(0, clamp(y2 - dir * view.vh * (id === 'room' ? 0.6 : 0.4), 0, max));
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-    veil(0, 500);
-    await glideTo(Math.min(topOf(id), max), 1100, (x) => 1 - Math.pow(1 - x, 3));
+    veil(0, 320);
+    await glideTo(Math.min(topOf(id), max), 700, (x) => 1 - Math.pow(1 - x, 3));
   }
   if (no === rideNo) riding = 0;
 }
@@ -282,25 +297,26 @@ function page() {
     if (e.isIntersecting) { filmGo(); if (vid.ended) vid.currentTime = 0; const p = vid.play(); if (p) p.catch(() => {}); } else vid.pause();
   }), { threshold: 0.15 }).observe($('film'));
   let queued = false;
+  let vk = -1, wk = -1;
   const paint = () => {
     queued = false;
-    root.classList.toggle('past', $('vision').getBoundingClientRect().top < 60);
-    const H = innerHeight, r = $('vision').getBoundingClientRect();
+    // read everything first, then write, so the browser lays the page out once per frame
+    const H = innerHeight, r = $('vision').getBoundingClientRect(), w = words.getBoundingClientRect();
+    const forms = [$('build-form'), $('contact-form')].map((f) => [f, f.getBoundingClientRect().top, f.offsetHeight]);
+    root.classList.toggle('past', r.top < 60);
+    root.classList.toggle('on-film', r.top < 40 && r.bottom > 60);
     if (r.top < H && r.bottom > 0) {
-      const k = calm ? 1 : sm(-0.35, 0.55, -r.top / H), o = calm ? 1 : sm(0.55, 0.85, -r.top / H), st = $('vision').style;
-      st.setProperty('--fy', `${lerp(20, 0, k)}%`); st.setProperty('--fx', `${lerp(innerWidth > innerHeight ? 22 : 12, 0, k)}%`); st.setProperty('--fr', `${lerp(28, 0, k)}px`); st.setProperty('--fo', o.toFixed(3));
+      const k = calm ? 1 : clamp(-r.top / H + 0.7, 0, 1), o = calm ? 1 : sm(0.1, 0.42, -r.top / H), st = $('vision').style;
+      if (k + o !== vk) { vk = k + o; st.setProperty('--fy', `${lerp(18, 0, k)}%`); st.setProperty('--fx', `${lerp(innerWidth > innerHeight ? 20 : 10, 0, k)}%`); st.setProperty('--fr', `${lerp(28, 0, k)}px`); st.setProperty('--fo', o.toFixed(3)); }
+      st.setProperty('--ft', (o * sm(0.32, 0.6, r.bottom / H)).toFixed(3)); // the words go before they reach the buttons
     }
-    const w = words.getBoundingClientRect();
     if (w.top < H && w.bottom > 0 && !calm) {
-      const k = clamp((H * 0.86 - w.top) / (w.height + H * 0.28), 0, 1) * (spans.length + 6);
-      spans.forEach((s, i) => s.style.setProperty('--k', clamp((k - i) / 6, 0, 1).toFixed(2)));
+      const k = clamp((H * 0.92 - w.top) / (w.height + H * 0.2), 0, 1) * (spans.length + 6);
+      if (Math.abs(k - wk) > 0.05) { wk = k; spans.forEach((s, i) => s.style.setProperty('--k', clamp((k - i) / 6, 0, 1).toFixed(2))); }
     }
-    for (const f of [$('build-form'), $('contact-form')]) {
-      const b = f.getBoundingClientRect();
-      if (b.top > H * 1.2 || b.bottom < 0) continue;
-      const k = clamp((H - b.top) / (H * 0.75), 0, 1);
-      f.style.setProperty('--tilt', calm ? '0deg' : `${((1 - sm(0, 1, k)) * -24).toFixed(2)}deg`);
-      f.style.setProperty('--g', `${lerp(-75, 75, clamp((H - b.top) / (H * 1.5), 0, 1)).toFixed(1)}%`);
+    for (const [f, top, h] of forms) {
+      if (top > H * 1.2 || top + h < 0) continue;
+      f.style.setProperty('--tilt', calm ? '0deg' : `${((1 - sm(0, 1, clamp((H - top) / (H * 0.6), 0, 1))) * -14).toFixed(2)}deg`);
     }
   };
   const ask = () => { if (!queued) { queued = true; requestAnimationFrame(paint); } };
@@ -322,11 +338,12 @@ function ui() {
   ORDER.forEach((id, i) => {
     const b = document.createElement('button');
     b.type = 'button'; b.setAttribute('aria-label', APPS[id].name);
-    b.addEventListener('click', () => { riding = 1; rideNo++; glideTo(at(i), 500 + 260 * Math.min(4, Math.abs(i - S.s))).then((ok) => { if (ok) riding = 0; }); });
+    b.addEventListener('click', () => { riding = 1; rideNo++; glideTo(at(i), 380 + 160 * Math.min(4, Math.abs(i - S.level))).then((ok) => { if (ok) riding = 0; }); });
     $('dots').appendChild(b);
   });
   $('t-more').addEventListener('click', () => openHolo('app', ORDER[shown]));
-  $('quote').addEventListener('click', () => { menu(false); openHolo('quote'); });
+  $('t-get').addEventListener('click', () => openHolo('form', ORDER[shown]));
+  $('quote').addEventListener('click', () => { menu(false); quote(); });
   $('home').addEventListener('click', (e) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); ride('room'); });
   document.querySelectorAll('[data-to]').forEach((b) => b.addEventListener('click', () => { menu(false); ride(b.dataset.to); }));
   $('prev').addEventListener('click', () => { hub && hub.step(-1); label(); });
@@ -335,14 +352,15 @@ function ui() {
   $('more').addEventListener('click', () => menu($('menu').hidden));
   document.addEventListener('pointerdown', (e) => { if (!$('menu').hidden && !e.target.closest('.bar-r')) menu(false); });
   ['wheel', 'touchstart'].forEach((n) => addEventListener(n, stopRide, { passive: true }));
+  addEventListener('touchstart', () => { touching = true; }, { passive: true });
+  ['touchend', 'touchcancel'].forEach((n) => addEventListener(n, (e) => { touching = e.touches.length > 0; movedAt = performance.now(); }, { passive: true }));
   addEventListener('keydown', (e) => {
     if (e.key === 'Escape') { menu(false); closeHolo(); }
     if (/^(INPUT|TEXTAREA)$/.test(e.target.tagName) || !$('holo').hidden || !hub || S.d > 0) return;
     if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { hub.step(e.key === 'ArrowRight' ? 1 : -1); label(); }
   });
-  for (const [f, id, subject] of [['build-form', 'b', 'vaib: build this for me'], ['contact-form', 'c', 'vaib: hello']]) {
-    $(f).addEventListener('submit', (e) => { e.preventDefault(); location.href = mailto(subject, `Hi vaib,\n\n${$(`${id}-msg`).value.trim()}\n\n${$(`${id}-name`).value.trim()}`); });
-  }
+  sender($('build-form'), 'b', 'Send for a quote', 'vaib: build this for me');
+  sender($('contact-form'), 'c', 'Send to us', 'vaib: hello');
 
   // sideways drags turn the ring, or the relic you're looking at; up and down stays with the page
   const pin = $('journey'), g = { on: false };
@@ -405,28 +423,55 @@ function sound() {
   document.addEventListener('visibilitychange', () => sfx.setMuted(muted || document.hidden));
 }
 
+// ---------- sending: WhatsApp once there is a number, email, and a way out when no email app opens ----------
+function sender(form, id, label, subject) {
+  const box = form.querySelector('.send');
+  box.innerHTML = WHATSAPP
+    ? '<div class="acts"><button class="ink go" type="submit" data-by="wa">Send on WhatsApp</button><button class="ink ghost" type="submit">Send by email</button></div><p class="fine">This opens WhatsApp or your email app with your note, ready to send.</p>'
+    : `<button class="ink go" type="submit">${label}</button><p class="fine">This opens your email app with your note to Fred@vaib.co.za.</p>`;
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const kind = form.querySelector('.kinds input:checked'), val = (k) => $(`${id}-${k}`).value.trim();
+    const title = kind ? `${subject} (${kind.value.toLowerCase()})` : subject;
+    const note = `Hi vaib,\n\n${kind ? `What I need: ${kind.value.toLowerCase()}\n\n` : ''}${val('msg')}\n\n${val('name')}`.trim();
+    if (e.submitter && e.submitter.dataset.by === 'wa') { window.open(whatsapp(note), '_blank', 'noopener'); return; }
+    location.href = mailto(title, note);
+    // the browser can't tell us whether an email app opened, so offer the other ways too
+    let more = box.querySelector('.sent');
+    if (!more) { more = document.createElement('div'); more.className = 'sent'; more.setAttribute('role', 'status'); box.appendChild(more); }
+    more.innerHTML = `<p>Your email app should open with your note. Press send there and it's with us.</p><p>Nothing opened? <a href="${gmail(title, note).replace(/"/g, '%22')}" target="_blank" rel="noopener">Write it in Gmail</a> or <button class="textlink" type="button">copy your note</button> and send it to Fred@vaib.co.za.</p>`;
+    const copy = more.querySelector('button');
+    copy.addEventListener('click', () => navigator.clipboard.writeText(note).then(() => { copy.textContent = 'copied'; }, () => { copy.textContent = 'your browser blocked the copy'; }));
+  });
+}
+
 // ---------- the overlay: an app's details, and the quote (joke first) ----------
-let back = null;
+let back = null, joked = false;
+// the joke is told once a visit; after that the button goes straight to the form
+export function quote() { openHolo(joked ? 'form' : 'quote'); }
 function openHolo(what, id) {
   const body = $('holo-body');
   if ($('holo').hidden) back = document.activeElement;
   if (what === 'app') {
     const a = APPS[id];
     $('holo-title').textContent = a.name;
-    body.innerHTML = `<p>${a.pitch}</p><ul>${a.feats.map((f) => `<li>${f}</li>`).join('')}</ul>${tryLink(a).replace('class="ink"', 'class="light"')}${a.note ? `<p class="note">${a.note}</p>` : ''}`;
+    body.innerHTML = `<p>${a.pitch}</p><ul>${a.feats.map((f) => `<li>${f}</li>`).join('')}</ul><div class="acts"><button class="ink go" type="button" id="h-get">Get one like it</button>${tryLink(a)}</div>${a.note ? `<p class="note">${a.note}</p>` : ''}`;
+    $('h-get').addEventListener('click', () => openHolo('form', id));
   } else if (what === 'quote') {
     const Q = [['Well begun is half done.', 'Aristotle'], ['Fortune favours the bold.', 'Virgil'], ['Knowledge is power.', 'Francis Bacon'], ['The secret of getting ahead is getting started.', 'Mark Twain, they say'], ['Simplicity is the ultimate sophistication.', 'Leonardo da Vinci, supposedly']];
     const [text, who] = Q[Math.floor(Math.random() * Q.length)];
     $('holo-title').textContent = 'Here you go:';
     body.innerHTML = `<blockquote class="joke" id="joke" tabindex="0">"${text}"<cite>${who}</cite></blockquote><p class="joke-hint" id="joke-hint">${coarse ? 'Swipe it away' : 'Drag or click it away'}</p><p class="kid" id="kid">Kidding. Let's get you a real one.</p>`;
     joke();
+    joked = true;
   } else {
     $('holo-title').textContent = 'Tell us what you need';
     body.innerHTML = `<p>Describe the app or the problem, and we'll come back to you with a plan and a price.</p>
-      <form id="q-form"><label for="q-msg">What you need</label><textarea id="q-msg" rows="4" required placeholder="An app that books my clients and sends reminders…"></textarea>
-      <label for="q-name">Your name</label><input id="q-name" autocomplete="name" /><button class="light" type="submit">Send for a quote</button></form>
-      <p class="note">This opens your email app with your request to Fred@vaib.co.za.</p>`;
-    $('q-form').addEventListener('submit', (e) => { e.preventDefault(); location.href = mailto('vaib: quote request', `Hi vaib,\n\n${$('q-msg').value.trim()}\n\n${$('q-name').value.trim()}`); });
+      <form id="q-form"><fieldset class="kinds"><legend>What you need</legend>${['An app', 'A website', 'A chatbot', 'Not sure yet'].map((k) => `<label><input type="radio" name="q-kind" value="${k}" />${k}</label>`).join('')}</fieldset>
+      <label for="q-msg">Tell us about it</label><textarea id="q-msg" rows="4" required placeholder="An app that books my clients and sends reminders…"></textarea>
+      <label for="q-name">Your name</label><input id="q-name" autocomplete="name" /><div class="send"></div></form>`;
+    if (id) $('q-msg').value = `Something like ${APPS[id].name}, for `;
+    sender($('q-form'), 'q', 'Send for a quote', 'vaib: quote request');
   }
   $('holo').hidden = false;
   $('site').inert = true;
@@ -452,7 +497,7 @@ function joke() {
     $('joke-hint').classList.add('off');
     sfx.whoosh(1.2, 0.18, dir > 0);
     setTimeout(() => $('kid') && $('kid').classList.add('on'), 300);
-    setTimeout(() => { if ($('kid') && $('holo').classList.contains('on')) openHolo('form'); }, 1600);
+    setTimeout(() => { if ($('kid') && $('holo').classList.contains('on')) openHolo('form'); }, 1100);
   };
   j.addEventListener('pointerdown', (e) => { if (gone) return; drag = { x: e.clientX, y: e.clientY, t: performance.now(), type: e.pointerType }; j.setPointerCapture(e.pointerId); j.style.transition = 'none'; });
   j.addEventListener('pointermove', (e) => { if (!drag) return; const dx = e.clientX - drag.x; j.style.transform = `translate(${dx}px, ${(e.clientY - drag.y) * 0.3}px) rotate(${dx * 0.04}deg)`; });
