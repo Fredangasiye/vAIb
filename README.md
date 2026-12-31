@@ -31,4 +31,4 @@ Climbing brings the calm back. `?storm=1` starts it straight away.
 
 ## /skill
 
-`api/skill.js` asks for an email address before handing over the 3D world skill. Signups are single files in the private Blob store `vaib-skill-signups` (Vercel, Storage). The skill is locked in `private/`; after changing it, run `SKILL_GATE_KEY=... node tools/lock-skill.mjs <file>`.
+`api/skill.js` asks for an email address before handing over the 3D world skill. Signups are single files in the private Blob store `vaib-skill-signups` (Vercel, Storage). The skill is locked in `private/`; after changing it, run `SKILL_GATE_KEY=... node tools/lock-skill.mjs <file>`. With `MAILERLITE_FORM_URL` set in Vercel (the form's public subscribe address), each signup is also passed to MailerLite, which emails the link; without it nothing is passed on. That email's button opens `/skill/get?k=` with the value of `SKILL_MAIL_KEY`.

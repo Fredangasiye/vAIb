@@ -19,7 +19,7 @@
       "destination": "/api/skill"
     },
     {
-      "source": "/skill/:step(ready|file)",
+      "source": "/skill/:step(ready|file|get)",
       "destination": "/api/skill?step=:step"
     },
     {
