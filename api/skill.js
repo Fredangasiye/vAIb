@@ -7,6 +7,8 @@ import { resolveMx } from 'node:dns/promises';
 import { put, head } from '@vercel/blob';
 
 const DAY = 864e5;
+// MailerLite's public sign-up address for the "vaib skill" form. It sends the email with the link and handles leaving the list. Empty = off.
+const LIST = process.env.MAILERLITE_FORM_URL || '';
 const CONSENT = "By signing up you agree to get emails from vaib about our skills, apps and videos. You can leave the list at any time.";
 const sub = (name) => Buffer.from(hkdfSync('sha256', process.env.SKILL_GATE_KEY || '', '', name, 32));
 const sign = (until) => createHmac('sha256', sub('link')).update(String(until)).digest('base64url');
@@ -61,7 +63,7 @@ ${error ? `<p class="err" role="alert">${esc(error)}</p>` : ''}
 <div class="hp" aria-hidden="true"><label>Leave this empty<input name="company" tabindex="-1" autocomplete="off"></label></div>
 <p class="fine">${CONSENT}</p>
 <button class="go" type="submit">Get the free skill</button>
-<p class="fine">We keep only your email address and when you signed up, and we don't share it. To be removed, write to <a href="mailto:Fred@vaib.co.za?subject=Take%20me%20off%20the%20list">Fred@vaib.co.za</a>.</p>
+<p class="fine">We keep only your email address and when you signed up, and MailerLite sends our emails for us. To be removed, use the link in any email or write to <a href="mailto:Fred@vaib.co.za?subject=Take%20me%20off%20the%20list">Fred@vaib.co.za</a>.</p>
 </form></div></main>
 <script>document.querySelector('form').addEventListener('submit',function(e){var b=e.target.querySelector('.go');setTimeout(function(){b.disabled=true;b.textContent='One moment'},0)});addEventListener('pageshow',function(){var b=document.querySelector('.go');b.disabled=false;b.textContent='Get the free skill'})</script>`);
 
@@ -98,6 +100,20 @@ async function keep(email) {
   console.log('signup saved,', saved.size, 'bytes');
 }
 
+async function pass(email) {
+  // hand the address to MailerLite. A hiccup there never costs anyone the download, and the signup is already saved
+  if (!LIST) return;
+  for (let go = 0; go < 2; go++) {
+    try {
+      const r = await fetch(LIST, { method: 'POST', signal: AbortSignal.timeout(3000), headers: { Accept: 'application/json' }, body: new URLSearchParams({ 'fields[email]': email, 'ml-submit': '1', anticsrf: 'true' }) });
+      const said = await r.json().catch(() => ({}));
+      if (r.ok && said.success) return console.log('passed on to the mailing list');
+      console.error('mailing list said', r.status, JSON.stringify(said.errors || said).replaceAll(email, '(address)').slice(0, 200));
+      if (r.status < 500 && r.status !== 429) return;
+    } catch (e) { console.error('mailing list not reached:', e.message); }
+  }
+}
+
 async function form(req) {
   if (req.body && typeof req.body === 'object') return req.body;
   let s = typeof req.body === 'string' ? req.body : '';
@@ -131,5 +147,6 @@ export default async function handler(req, res) {
     console.error('signup not saved:', e.message);
     return html(503, formPage('Something went wrong on our side. Please try once more.', email));
   }
+  await pass(email);
   return go(`/skill/ready?t=${encodeURIComponent(ticket())}`);
 }
