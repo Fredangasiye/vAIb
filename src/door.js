@@ -16,6 +16,11 @@ function correct() {
 
 async function enterSite(fromDoor, then) {
   if (fromDoor) {
+    // iPhones in Low Power Mode only play a film that a tap has started once. This tap is that one
+    const v = $('vf');
+    v.src = innerHeight > innerWidth ? '/media/vision-joburg-portrait.mp4' : '/media/vision-joburg.mp4'; v.preload = 'auto';
+    const p = v.play(); if (p) p.catch(() => {});
+    v.pause();
     root.classList.add('to-site');
     history.pushState({ site: 1 }, '', `/site${location.search}`);
   }

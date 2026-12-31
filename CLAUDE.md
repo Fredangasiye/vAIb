@@ -11,6 +11,7 @@ Fred's site for selling custom AI apps. Static Vite build, no framework: three.j
 ## Rules
 - White page, ink text, one blue (`#1557ff`, the blue pill). Rich colour only in the pills, the relics and the film. Sora and Inter.
 - Scrolling: the picture is tied to `scrollY` (`read()` in site.js). No dead zones, no page snapping, nothing that moves the page by itself except a tap on a button. No bloom or other finishing passes: phones need the time.
+- The vision film must never be blank: first picture underneath, film fetched early and started once by the pill tap (iPhone Low Power Mode refuses otherwise), `vision-*-moving.webp` where a phone still refuses. Changing the film means remaking all six files in `public/media/vision*`.
 - Quote joke stays, once a visit. Entrance wording stays. Only facts already on the site: no invented clients, reviews, numbers or prices.
 - Repo is public: no licensed street models, no client originals.
 

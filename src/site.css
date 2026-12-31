@@ -95,14 +95,23 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: roun
 @keyframes menuin { from { opacity: 0; transform: translateY(-6px); } }
 
 /* the room's few controls */
-#roomui { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: calc(74px + var(--st)) 20px calc(26px + var(--sb)); pointer-events: none; text-align: center; }
+#roomui { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: calc(74px + var(--st)) 20px 0; pointer-events: none; text-align: center; }
 #offer { margin-bottom: auto; }
 #offer h2 { font-size: clamp(25px, 3vw, 40px); line-height: 1.16; letter-spacing: -.035em; text-wrap: balance; }
 #offer p { margin-top: 8px; font-size: clamp(15px, 1.25vw, 18px); line-height: 1.4; color: var(--mid); text-wrap: balance; }
 .turn { display: flex; gap: 12px; align-items: center; pointer-events: auto; }
 .hx { width: 50px; height: 50px; border-radius: 50%; border: 1px solid var(--line); background: #fff; display: grid; place-items: center; padding: 0; }
-.hgo { height: 52px; min-width: 176px; padding: 0 26px; border: 0; border-radius: 26px; background: var(--ink); color: #fff; font-weight: 600; font-size: 16px; letter-spacing: -.01em; }
-.cue { margin-top: 14px; font-size: 14px; color: var(--mid); }
+.hgo { height: 52px; min-width: 176px; padding: 0 26px; border: 1px solid var(--line); border-radius: 26px; background: #fff; color: var(--ink); font-weight: 600; font-size: 16px; letter-spacing: -.01em; }
+/* the way down: a blue tab standing up from the bottom edge, that rises with the finger */
+.cue { pointer-events: auto; display: flex; align-items: center; justify-content: center; gap: 12px; width: calc(100% + 40px); margin: 16px 0 -14px; padding: 14px 20px calc(28px + var(--sb)); border: 0; border-radius: 28px 28px 0 0; background: var(--blue); color: #fff; font: 600 20px/1.3 var(--fd); letter-spacing: -.02em; translate: 0 var(--up, 0px); animation: lift 1.7s var(--ease) infinite; }
+.cue-go { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: #fff; color: var(--blue); } .cue-go svg { stroke-width: 2.25; animation: point 1.7s var(--ease) infinite; }
+.swiped .cue, .swiped .cue svg, .in-site:has(#holo:not([hidden])) .cue { animation: none; }
+@keyframes lift { 0%, 70%, 100% { transform: none; } 30% { transform: translateY(-12px); } }
+@keyframes point { 0%, 70%, 100% { transform: none; } 30% { transform: translateY(-4px); } }
+.by-touch { display: none; } .cue svg, .nextcue svg { rotate: 180deg; }
+@media (pointer: coarse) { .by-touch { display: inline; } .by-mouse { display: none; } .cue svg, .nextcue svg { rotate: none; } }
+@media (min-width: 600px) { .cue { width: 400px; } }
+.nextcue { position: absolute; left: 0; right: 0; bottom: calc(100% + 14px); display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--blue); font: 600 16px/1.3 var(--f); transition: opacity .3s; } .knows .nextcue { opacity: 0; }
 
 /* ceramic: the room's panels, brought down onto the page */
 .ceramic { position: relative; color: var(--ink); border-radius: 28px; background: #fff; box-shadow: 0 1px 2px rgba(16,28,48,.12), 0 22px 56px rgba(16,28,48,.14); }
@@ -129,7 +138,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: roun
 /* the film: a window that opens to the whole screen */
 #vision { position: relative; height: 172vh; background: var(--bg); }
 .film { position: absolute; inset: 0; clip-path: inset(var(--fy, 22%) var(--fx, 12%) round var(--fr, 28px)); background: #dfe6ec; }
-.film video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.film video, .film img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; } .film video { opacity: 0; } .film video.rolling { opacity: 1; }
 .film::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 40%, rgba(5,8,14,.86)); opacity: var(--fo, 0); }
 .film-say { position: absolute; left: 0; right: 0; bottom: 0; padding: 0 22px calc(44px + var(--sb)); width: min(1080px, 100%); margin: 0 auto; color: #fff; opacity: var(--ft, 0); transform: translateY(calc((1 - var(--fo, 0)) * 40px)); }
 .film-say h2 { font-size: clamp(32px, 6vw, 68px); line-height: 1.06; letter-spacing: -.038em; max-width: 14ch; text-wrap: balance; }
@@ -200,11 +209,12 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: roun
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition-duration: .01s !important; transition-delay: 0s !important; } }
 /* a short phone: the word needs the room */
 @media (max-height: 740px) and (orientation: portrait) { #offer p { display: none; } }
+@media (max-height: 680px) and (orientation: portrait) { .turn { display: none; } .cue { font-size: 18px; } }
 /* a phone on its side */
 @media (max-height: 500px) and (orientation: landscape) {
   .half .say { gap: 8px; padding-bottom: calc(18px + var(--sb)); } .big { font-size: 27px; } .arr { width: 44px; height: 44px; padding: 11px; }
   .door-top h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .seam { top: 68px; }
   .pill { top: 72px; left: 79%; height: 66vh; } .half .say { padding-right: 38%; }
-  #offer, .cue { display: none; } #roomui { justify-content: flex-end; padding-bottom: calc(14px + var(--sb)); }
+  #offer, .turn, .nextcue { display: none; } #roomui { justify-content: flex-end; } .cue { width: 340px; padding: 8px 20px calc(20px + var(--sb)); font-size: 17px; } .cue-go { width: 32px; height: 32px; }
   #tilewrap { width: 340px; right: 24px; translate: 0 -38%; } #tile { padding: 20px 22px; } #tile h2 { font-size: 27px; } #tile p { font-size: 16px; margin: 6px 0 14px; } .ink { min-height: 44px; padding: 0 18px; }
 }

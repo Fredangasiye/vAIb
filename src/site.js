@@ -11,6 +11,7 @@ const $ = (id) => document.getElementById(id);
 const root = document.documentElement;
 const qs = new URLSearchParams(location.search);
 const { lerp, clamp } = THREE.MathUtils;
+const VISION = () => (innerHeight > innerWidth ? '/media/vision-joburg-portrait.mp4' : '/media/vision-joburg.mp4');
 const sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const damp = (a, b, r, dt) => lerp(a, b, 1 - Math.exp(-r * dt));
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -183,7 +184,7 @@ const reveal = (i) => (i === 0 ? (1 - S.on) * -1.6 : 0);
 let slow = 0, frames = 0;
 function pace(gap) {
   if (gap > 0.25 || document.hidden) return;
-  frames++; if (gap > 0.0215) slow++;
+  frames++; if (gap > 0.04) slow++; // a phone saving power draws 30 a second by choice, that isn't slow
   if (frames < 60) return;
   const dpr = renderer.getPixelRatio();
   if (slow > 30 && dpr > 1) renderer.setPixelRatio(Math.max(1, dpr * 0.8));
@@ -203,6 +204,9 @@ function tile() {
   $('dots').style.opacity = S.d < 1 ? sm(0.8, 1, S.d) : 1;
   const ui = 1 - sm(0.02, 0.3, S.d);
   $('roomui').style.opacity = ui; $('roomui').style.visibility = ui < 0.02 ? 'hidden' : 'visible';
+  $('roomui').style.setProperty('--up', `${(S.d * -260).toFixed(1)}px`); // the tab rises with your finger
+  if (S.d > 0.05) root.classList.add('swiped');
+  if (S.level > 0.08) root.classList.add('knows');
   if (S.d > 0.02 && !riding && hub.focus !== 0) { hub.goTo(0); label(); }
   const k = Math.round((S.d < 1 ? S.d * 0.3 : 0.3 + (S.level / STOPS) * 0.7) * 20) / 20;
   if (k !== sung) { sung = k; if (k === 0) sfx.hubSound(true); else { sfx.hubSound(false); sfx.vault(k); } }
@@ -285,17 +289,26 @@ function page() {
   words.innerHTML = words.textContent.split(' ').map((w) => `<span>${w}</span>`).join(' ');
   const spans = [...words.children];
   const vid = $('vf');
-  filmGo = () => {
-    if (vid.getAttribute('src')) return;
-    vid.src = innerHeight > innerWidth ? '/media/vision-joburg-portrait.mp4' : '/media/vision-joburg.mp4';
-    vid.preload = 'auto';
+  // The film has to be there the moment you arrive. Its first picture is always underneath. The film itself is fetched
+  // while you look round the room. Where a phone refuses to start it (an iPhone in Low Power Mode does, until a tap
+  // starts it once), the same ride plays as a moving picture instead, and the film takes over as soon as it may.
+  const still = $('vf-still'), tall = innerHeight > innerWidth ? 'tall' : 'wide';
+  let seen = false, refused = false;
+  still.src = `/media/vision-${tall}.webp`; still.hidden = false;
+  filmGo = () => { if (!vid.getAttribute('src')) { vid.src = VISION(); vid.preload = 'auto'; } };
+  const stand = () => { if (!refused) { refused = true; if (!calm) still.src = `/media/vision-${tall}-moving.webp`; } };
+  const roll = () => {
+    filmGo();
+    const p = vid.play();
+    if (p) p.then(() => { if (!seen) vid.pause(); }, (e) => { if (e.name === 'NotAllowedError') stand(); });
   };
-  const near = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { filmGo(); near.disconnect(); } }), { rootMargin: '120% 0px' });
-  near.observe($('vision'));
-  // the film plays while it's on screen, and from the start each time you come back to it
+  vid.addEventListener('playing', () => { if (seen) vid.classList.add('rolling'); });
+  setTimeout(roll, 1200); // fetches it early, and finds out early whether this phone allows it
+  ['touchend', 'click', 'keydown'].forEach((n) => addEventListener(n, () => { if (refused && !vid.classList.contains('rolling')) roll(); }, { passive: true }));
   new IntersectionObserver((es) => es.forEach((e) => {
-    if (e.isIntersecting) { filmGo(); if (vid.ended) vid.currentTime = 0; const p = vid.play(); if (p) p.catch(() => {}); } else vid.pause();
-  }), { threshold: 0.15 }).observe($('film'));
+    seen = e.isIntersecting;
+    if (seen) { if (vid.ended) vid.currentTime = 0; roll(); } else vid.pause();
+  }), { threshold: 0.01 }).observe($('vision'));
   let queued = false;
   let vk = -1, wk = -1;
   const paint = () => {
