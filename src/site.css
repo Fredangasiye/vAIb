@@ -1,4 +1,6 @@
 @property --s { syntax: '<length>'; inherits: true; initial-value: 0px; }
+@property --g { syntax: '<length>'; inherits: true; initial-value: 0px; }
+@property --top { syntax: '<length>'; inherits: true; initial-value: 0px; }
 :root {
   --bg: #ffffff; --shade: #f0f3f6; --ink: #0c0f13; --mid: #414a54; --low: #5b6570; --line: #d5dce3;
   --blue: #1557ff;
@@ -20,21 +22,21 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: roun
 :focus-visible { outline: 2.5px solid var(--blue); outline-offset: 3px; }
 
 /* ---------- the two doors ---------- */
-#door { position: fixed; inset: 0; z-index: 40; overflow: hidden; background: var(--bg); --s: 50vw; transition: --s .7s var(--ease), opacity .7s; }
+#door { position: fixed; inset: 0; z-index: 40; overflow: hidden; background: var(--bg); --s: 50vw; --g: 16px; --top: calc(var(--st) + 76px); transition: --s .7s var(--ease), --g .7s var(--ease), --top .7s var(--ease), opacity .7s; }
 .in-site #door { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .7s, visibility 0s .7s; }
-/* two capsules on a white table. Side by side on a wide screen, one above the other on a phone. Each half is tinted
-   by its own capsule and fades to white before it meets the other, so nothing has to divide them */
-.half { position: absolute; top: 0; bottom: 0; overflow: hidden; display: flex; flex-direction: column; text-decoration: none; color: var(--ink); padding-top: calc(var(--st) + 84px); }
-.left { left: 0; width: var(--s); --pill: #d31218; --deep: #ffe4e1; --in: -9%; }
-.right { left: var(--s); right: 0; --pill: #1c55ff; --deep: #dfe9ff; --in: 9%; }
-.half { background: radial-gradient(closest-side, var(--deep), transparent) 50% 40% / 96% 78% no-repeat; }
+/* two cards, one choice each: side by side on a wide screen, one above the other on a phone. Each is filled with its own
+   capsule's colour, and "or" sits on the gap between them. --s is where that gap is; choosing a card moves it off the screen */
+.half { position: absolute; top: var(--top); bottom: calc(var(--g) + var(--sb) * .6); overflow: hidden; display: flex; flex-direction: column; text-decoration: none; color: var(--ink); border-radius: calc(var(--g) * 2); background: linear-gradient(var(--lit), var(--deep)); }
+.left { left: var(--g); width: calc(var(--s) - var(--g) * 1.5); --pill: #d31218; --lit: #ffe9e6; --deep: #ffcdc7; --in: -9%; }
+.right { left: calc(var(--s) + var(--g) / 2); right: var(--g); --pill: #1c55ff; --lit: #e6eeff; --deep: #c4d7ff; --in: 9%; }
+.or { position: absolute; z-index: 4; left: var(--s); top: calc((100% + var(--top) - var(--g)) / 2); translate: -50% -50%; width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: var(--bg); font: 600 17px/1 var(--fd); padding-bottom: 2px; pointer-events: none; transition: opacity .2s; }
 .half > * { z-index: 2; }
 .door-top { position: absolute; z-index: 5; top: 0; left: 0; right: 0; display: grid; grid-template-columns: 1fr auto; align-items: center; padding: calc(14px + var(--st)) max(18px, env(safe-area-inset-right, 0px)) 0 max(20px, env(safe-area-inset-left, 0px)); pointer-events: none; transition: opacity .3s; }
 .door-top .quote { pointer-events: auto; }
 .door-top h1 { grid-column: 1 / -1; margin: 10px 0 0; font: 600 clamp(15px, 4.2vw, 17px)/1.4 var(--fd); letter-spacing: -.02em; text-align: center; }
 .to-street .door-top, .to-site .door-top { opacity: 0; }
 @media (min-width: 760px) { .door-top { grid-template-columns: 1fr auto 1fr; } .door-top h1 { grid-column: 2; grid-row: 1; margin: 0; font-size: 19px; } .door-top .quote { justify-self: end; grid-column: 3; } }
-.pill { flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; transition: scale .9s var(--ease), opacity .5s; }
+.pill { flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; padding-top: 22px; transition: scale .9s var(--ease), opacity .5s; }
 .pill img { width: 100%; height: 100%; max-width: 680px; object-fit: contain; display: block; animation: settle 1.2s var(--ease) both; }
 .right .pill img { animation-delay: .12s; }
 @keyframes settle { from { opacity: 0; transform: translateX(var(--in)) rotate(calc(var(--in) / 1% * .8deg)); } }
@@ -54,18 +56,19 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: roun
   #door:has(.left:hover) { --s: 57vw; } #door:has(.right:hover) { --s: 43vw; }
   .half:hover .arr { transform: translateX(6px); } .half:hover .pill { scale: 1.05; }
 }
-.to-street #door { --s: 100vw; } .to-site #door { --s: 0vw; }
-.to-street .say, .to-site .say { opacity: 0; }
+.to-street #door, .to-site #door { --g: 0px; --top: 0px; } .to-street #door { --s: 100vw; } .to-site #door { --s: 0vw; }
+.to-street .say, .to-site .say, .to-street .or, .to-site .or { opacity: 0; }
 /* choosing one takes you inside it */
 .to-street .left .pill, .to-site .right .pill { scale: 7; opacity: 0; transition: scale .75s cubic-bezier(.6,0,.75,.3), opacity .2s .5s; }
 .to-street .left .world, .to-site .right .world { opacity: 1; transition: opacity .3s .38s; }
 /* a phone held upright: the words get the whole width, and the arrow sits beside them */
 @media (orientation: portrait) {
-  #door { --top: calc(var(--st) + 104px); --s: calc(var(--top) + (100svh - var(--top)) / 2); }
-  .left { width: auto; right: 0; bottom: auto; height: var(--s); padding-top: var(--top); } .right { left: 0; top: var(--s); padding-top: 0; }
-  .half { background-size: 130% 84%; }
-  .half .say { gap: 6px; padding: 0 88px 22px 20px; } .right .say { padding-bottom: calc(22px + var(--sb)); }
-  .arr { position: absolute; right: 20px; top: 50%; margin: -37px 0 0; }
+  .at-door:not(.to-street, .to-site) #door { --g: 12px; --top: calc(var(--st) + 104px); --s: calc(var(--top) + (100svh - var(--top) - var(--g)) / 2); }
+  .left { width: auto; right: var(--g); bottom: auto; height: calc(var(--s) - var(--top) - var(--g) / 2); } .right { left: var(--g); top: calc(var(--s) + var(--g) / 2); }
+  .pill { padding-top: 18px; }
+  .or { left: 50%; top: var(--s); width: 42px; height: 42px; font-size: 16px; }
+  .half .say { gap: 6px; padding: 0 84px 20px 18px; }
+  .arr { position: absolute; right: 16px; bottom: 18px; margin: 0; }
   .to-street #door { --s: 100svh; } .to-site #door { --s: 0px; }
 }
 .ready .left .world { background-image: url(/door/street-wide.webp); } .ready .right .world { background-image: url(/door/room-wide.webp); }
@@ -224,7 +227,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: roun
 @media (max-height: 500px) and (orientation: landscape) {
   .half .say { gap: 8px; padding-bottom: calc(18px + var(--sb)); } .big { font-size: 27px; } .arr { width: 44px; height: 44px; padding: 11px; }
   .door-top h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .half { flex-direction: row-reverse; align-items: end; padding-top: 68px; } .half .say { width: 58%; flex: none; padding-right: 0; } .pill { height: 100%; padding: 0; }
+  #door { --top: 68px; --g: 12px; } .half { flex-direction: row-reverse; align-items: end; } .half .say { width: 64%; flex: none; padding-right: 0; } .half .sub { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .pill { height: 100%; padding: 0; }
   #offer, .turn, .nextcue { display: none; } #roomui { justify-content: flex-end; } .cue { width: 340px; padding: 8px 20px calc(20px + var(--sb)); font-size: 17px; } .cue-go { width: 32px; height: 32px; }
   #tilewrap { width: 340px; right: 24px; translate: 0 -38%; } #tile { padding: 20px 22px; } #tile h2 { font-size: 27px; } #tile p { font-size: 16px; margin: 6px 0 14px; } .ink { min-height: 44px; padding: 0 18px; }
 }
