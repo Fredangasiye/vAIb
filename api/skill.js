@@ -28,7 +28,7 @@ const page = (title, body, extra = '') => `<!doctype html>
 <title>${title}</title><meta name="description" content="Free skill for Claude: a finished 3D street you turn into your own place, that people can walk through in a web browser.">
 <meta name="theme-color" content="#ffffff"><meta property="og:title" content="Build your own walkable 3D world"><meta property="og:image" content="https://vaib.co.za/skill-page/street.webp">
 <link rel="preload" href="/skill-page/sora-600.woff2" as="font" type="font/woff2" crossorigin>
-<script>window.va=window.va||function(){(window.vaq=window.vaq||[]).push(arguments)}</script><script defer src="/_vercel/insights/script.js"></script>${extra}
+<script>window.va=window.va||function(){(window.vaq=window.vaq||[]).push(arguments)};window.va('beforeSend', function (e) { try { if (/(^|; )va-disable=1/.test(document.cookie) || localStorage.getItem('va-disable')) return null; } catch (x) {} return e; });</script><script defer src="/_vercel/insights/script.js"></script>${extra}
 <style>
 @font-face{font-family:Sora;font-weight:600;font-display:swap;src:url(/skill-page/sora-600.woff2) format("woff2")}
 :root{--ink:#0c0f13;--mid:#414a54;--line:#8b96a2;--blue:#1557ff;--shade:#f0f3f6;color-scheme:light}

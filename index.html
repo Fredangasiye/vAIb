@@ -16,6 +16,8 @@
   // /site opens the site itself; anything else opens on the two doors
   document.documentElement.className = location.pathname.replace(/\/$/, '') === '/site' ? 'in-site' : 'at-door';
   window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
+  // visits from a browser that opened /notme are left out (the same line is in api/skill.js and api/joburg.js)
+  window.va('beforeSend', function (e) { try { if (/(^|; )va-disable=1/.test(document.cookie) || localStorage.getItem('va-disable')) return null; } catch (x) {} return e; });
 </script>
 <script defer src="/_vercel/insights/script.js"></script>
 </head>

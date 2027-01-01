@@ -19,6 +19,10 @@ document.addEventListener('click', function (e) {
 `;
 
 // Vercel visit counter, the same one index.html has. In <head>, where Vercel's own package looks before adding a second.
+// leaves out a browser that opened /notme, whichever page brings the counter
+const NOTME = `<script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
+window.va('beforeSend', function (e) { try { if (/(^|; )va-disable=1/.test(document.cookie) || localStorage.getItem('va-disable')) return null; } catch (x) {} return e; });</script>
+`;
 const COUNT = `<script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
 <script defer src="/_vercel/insights/script.js"></script>
 `;
@@ -28,6 +32,7 @@ export default async function handler(req, res) {
     const r = await fetch(STREET, { headers: { accept: 'text/html' }, signal: AbortSignal.timeout(8000) });
     if (!r.ok) throw new Error('street ' + r.status);
     let html = await r.text();
+    html = html.replace(/<head[^>]*>/i, (m) => m + NOTME);
     // skipped if the street's page ever brings its own, so a visit is never counted twice
     if (!html.includes('/_vercel/insights/')) html = html.replace('</head>', () => COUNT + '</head>');
     const at = html.lastIndexOf('</body>');
