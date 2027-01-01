@@ -75,7 +75,7 @@ const readyPage = (t, fresh) => page('Your skill is ready | vaib', `
 <p class="lead">The download starts by itself. If it doesn't, tap the button.</p>
 <a class="go" href="/skill/file?t=${encodeURIComponent(t)}">Download the skill</a>
 <ol><li>Save the file, walkable-3d-world.skill.</li><li>Add it to Claude as a skill.</li><li>Ask Claude to build a 3D street of your own place.</li></ol>
-${LIST && fresh ? '<p class="more">We also sent you an email. Confirm your address there and the link comes to your inbox, so you can open it on your computer.</p>\n' : ''}<p class="more">Want one built for your business? <a href="/site">See what we make</a>.</p>
+${LIST && fresh ? '<p class="more">The link is on its way to your inbox too, so you can open it on your computer.</p>\n' : ''}<p class="more">Want one built for your business? <a href="/site">See what we make</a>.</p>
 </div></main>
 <script>setTimeout(function(){location.href=document.querySelector('.go').href},900)</script>`, '<meta name="robots" content="noindex">');
 
