@@ -29,6 +29,10 @@ Stand still (or only look around) for about 14 seconds and the sky turns dark: l
 thunder, and Fred's storm footage (`public/media/storm.mp4`, cropped to the sky) playing far off.
 Climbing brings the calm back. `?storm=1` starts it straight away.
 
+## /notme
+
+Open it once in a browser and that browser's visits stay out of Vercel Web Analytics, on every page with the counter.
+
 ## /skill
 
 `api/skill.js` asks for an email address before handing over the 3D world skill. Signups are single files in the private Blob store `vaib-skill-signups` (Vercel, Storage). The skill is locked in `private/`; after changing it, run `SKILL_GATE_KEY=... node tools/lock-skill.mjs <file>`. With `MAILERLITE_FORM_URL` set in Vercel (the form's public subscribe address), each signup is also passed to MailerLite, which emails the link; without it nothing is passed on. That email's button opens `/skill/get?k=` with the value of `SKILL_MAIL_KEY`.

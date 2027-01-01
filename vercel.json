@@ -23,6 +23,10 @@
       "destination": "/api/skill?step=:step"
     },
     {
+      "source": "/notme",
+      "destination": "/api/notme"
+    },
+    {
       "source": "/site",
       "destination": "/index.html"
     },
