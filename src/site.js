@@ -33,6 +33,12 @@ function measure() {
   view.vh = $('pin').offsetHeight || innerHeight; // the short height, bar showing
 }
 
+// the free height in the room, between the words at the top and the buttons at the bottom
+function space() {
+  const under = (e) => (e && e.offsetParent ? e.offsetTop + e.offsetHeight : 0), turn = document.querySelector('.turn'), cue = document.querySelector('.cue');
+  return { top: Math.max(under($('offer')), 74), bottom: turn.offsetParent ? turn.offsetTop : cue.offsetTop - 12 };
+}
+
 // The journey in screens. Every stop, the room first and then the six apps, is the same short swipe from the next.
 const STOP = 0.74, STOPS = ORDER.length;
 const LEN = STOP * STOPS + 0.12;
@@ -80,7 +86,7 @@ async function room() {
   renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); no3d(); renderer = null; });
   const fonts = Promise.race([Promise.all(['600 56px Sora', '450 30px "Inter Variable"'].map((f) => document.fonts.load(f))), new Promise((r) => setTimeout(r, 1500))]).catch(() => {});
   const [font] = await Promise.all([new FontLoader().loadAsync('/assets/inter_semibold.json'), fonts]);
-  hub = makeRoom(renderer, tier, font, { options: PANELS, view });
+  hub = makeRoom(renderer, tier, font, { options: PANELS, view, space });
   vault = makeVault(hub.scene);
   hub.setRig(rig);
   hub.update(0.016, 0); hub.render();
@@ -117,7 +123,7 @@ const eye = new THREE.Vector3(), look = new THREE.Vector3(), q = new THREE.Quate
 const wide = () => view.w >= 760 && view.w >= view.h;
 function rig(cam, aim, dt, t) {
   const d = S.d;
-  if (d <= 0) { if (cam.view && cam.view.enabled) cam.clearViewOffset(); return; }
+  if (d <= 0) { cam.setViewOffset(view.w, view.h, 0, hub.up, view.w, view.h); return; }
   const k = d;
   const y = levelY(S.level);
   const dist = wide() ? 6.6 : 7.4;
@@ -128,7 +134,7 @@ function rig(cam, aim, dt, t) {
   aim.copy(look);
   // slide the picture so the relic stands clear of the tile
   const ox = wide() ? 0.19 : 0, oy = wide() ? 0 : 0.17, o = sm(0.5, 1, d);
-  cam.setViewOffset(view.w, view.h, Math.round(ox * o * view.w), Math.round(oy * o * view.h), view.w, view.h);
+  cam.setViewOffset(view.w, view.h, Math.round(ox * o * view.w), Math.round(lerp(hub.up, oy * view.h, o)), view.w, view.h);
 }
 // the panel you tapped comes down with you, then turns over into the app's tile
 rig.after = (cam) => {
@@ -207,7 +213,8 @@ function tile() {
   $('roomui').style.setProperty('--up', `${(S.d * -260).toFixed(1)}px`); // the tab rises with your finger
   if (S.d > 0.05) root.classList.add('swiped');
   if (S.level > 0.08) root.classList.add('knows');
-  if (S.d > 0.02 && !riding && hub.focus !== 0) { hub.goTo(0); label(); }
+  if (S.d > 0.02 && !riding && hub.focus !== 0) hub.goTo(0);
+  if (hub.focus !== named) label();
   const k = Math.round((S.d < 1 ? S.d * 0.3 : 0.3 + (S.level / STOPS) * 0.7) * 20) / 20;
   if (k !== sung) { sung = k; if (k === 0) sfx.hubSound(true); else { sfx.hubSound(false); sfx.vault(k); } }
 }
@@ -228,7 +235,7 @@ function fill(n) {
 // ---------- riding: a tap on a panel takes you down to that part of the page ----------
 let riding = 0;
 const stopRide = () => { if (riding) { riding++; riding = 0; $('veil').style.opacity = 0; } };
-let rideNo = 0;
+let rideNo = 0, rideTo = '';
 function glideTo(y, ms, ease = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2)) {
   if (calm) { scrollTo(0, y); return Promise.resolve(true); }
   const from = scrollY, no = rideNo;
@@ -251,15 +258,16 @@ async function veil(to, ms) {
 }
 const topOf = (id) => {
   if (id === 'room') return 0;
+  if (id === 'about') id = 'vision'; // About opens on the film's last view, and reads on from there
   if (id === 'apps') return root.classList.contains('no3d') ? $('applist').offsetTop + $('journey').offsetTop - 60 : at(0);
   const y = $(id).getBoundingClientRect().top + scrollY;
   return id === 'vision' ? y + view.vh * 0.62 : y;
 };
 async function ride(id) {
   if (!['room', ...PANELS.map((p) => p.id)].includes(id)) return;
-  riding = 1; const no = ++rideNo;
+  riding = 1; rideTo = id; const no = ++rideNo;
   const y = topOf(id), far = Math.abs(y - scrollY) > view.vh * 2.6;
-  if (id === 'vision') film(true);
+  if (id === 'vision' || id === 'about') film(id === 'about');
   if (id === 'apps' && scrollY < view.vh * 0.5) { sfx.whoosh(2, 0.3, false); await glideTo(y, 1250); }
   else if (!far) await glideTo(y, 700);
   else {
@@ -283,7 +291,7 @@ async function ride(id) {
 
 // ---------- the ordinary page: a film that opens up, words that light, a panel that settles ----------
 let filmGo = null;
-function film(now) { if (filmGo) filmGo(now); }
+function film(end) { if (filmGo) filmGo(end); }
 function page() {
   const words = document.querySelector('.state');
   words.innerHTML = words.textContent.split(' ').map((w) => `<span>${w}</span>`).join(' ');
@@ -293,21 +301,28 @@ function page() {
   // while you look round the room. Where a phone refuses to start it (an iPhone in Low Power Mode does, until a tap
   // starts it once), the same ride plays as a moving picture instead, and the film takes over as soon as it may.
   const still = $('vf-still'), tall = innerHeight > innerWidth ? 'tall' : 'wide';
-  let seen = false, refused = false;
-  still.src = `/media/vision-${tall}.webp`; still.hidden = false;
-  filmGo = () => { if (!vid.getAttribute('src')) { vid.src = VISION(); vid.preload = 'auto'; } };
-  const stand = () => { if (!refused) { refused = true; if (!calm) still.src = `/media/vision-${tall}-moving.webp`; } };
-  const roll = () => {
-    filmGo();
-    const p = vid.play();
-    if (p) p.then(() => { if (!seen) vid.pause(); }, (e) => { if (e.name === 'NotAllowedError') stand(); });
+  let seen = false, refused = false, ending = false; // ending: show the last view, the words over the city, and hold it
+  const under = () => { const u = `/media/vision-${tall}${ending ? '-end' : refused && !calm ? '-moving' : ''}.webp`; if (still.getAttribute('src') !== u) still.src = u; };
+  under(); still.hidden = false;
+  new Image().src = `/media/vision-${tall}-end.webp`;
+  filmGo = (end) => {
+    ending = end; under();
+    if (end) { vid.classList.remove('rolling'); vid.pause(); } else { fetchFilm(); if (vid.readyState) vid.currentTime = 0; if (seen) roll(); }
   };
-  vid.addEventListener('playing', () => { if (seen) vid.classList.add('rolling'); });
+  const fetchFilm = () => { if (!vid.getAttribute('src')) { vid.src = VISION(); vid.preload = 'auto'; } };
+  const stand = () => { if (!refused) { refused = true; under(); } };
+  const roll = () => {
+    if (ending) return;
+    fetchFilm();
+    const p = vid.play();
+    if (p) p.then(() => { if (!seen || ending) vid.pause(); }, (e) => { if (e.name === 'NotAllowedError') stand(); });
+  };
+  vid.addEventListener('playing', () => { if (seen && !ending) vid.classList.add('rolling'); });
   setTimeout(roll, 1200); // fetches it early, and finds out early whether this phone allows it
   ['touchend', 'click', 'keydown'].forEach((n) => addEventListener(n, () => { if (refused && !vid.classList.contains('rolling')) roll(); }, { passive: true }));
   new IntersectionObserver((es) => es.forEach((e) => {
     seen = e.isIntersecting;
-    if (seen) { if (vid.ended) vid.currentTime = 0; roll(); } else vid.pause();
+    if (seen) { if (vid.ended) vid.currentTime = 0; roll(); } else { vid.pause(); if (ending && !(riding && rideTo === 'about')) { ending = false; under(); } }
   }), { threshold: 0.01 }).observe($('vision'));
   let queued = false;
   let vk = -1, wk = -1;
@@ -348,6 +363,7 @@ function page() {
 
 // ---------- buttons, swipes, menu ----------
 function ui() {
+  $('pdots').innerHTML = PANELS.map((p, i) => `<i${i ? '' : ' class="on"'}></i>`).join('');
   ORDER.forEach((id, i) => {
     const b = document.createElement('button');
     b.type = 'button'; b.setAttribute('aria-label', APPS[id].name);
@@ -377,9 +393,10 @@ function ui() {
 
   // sideways drags turn the ring, or the relic you're looking at; up and down stays with the page
   const pin = $('journey'), g = { on: false };
+  const turnPer = () => (Math.PI * 2 / PANELS.length) / clamp(innerWidth * 0.52, 180, 420); // half a screen of finger is one panel
   pin.addEventListener('pointerdown', (e) => {
     if (e.button || e.target.closest('button, a, #tile') || !hub) return;
-    Object.assign(g, { on: true, id: e.pointerId, x: e.clientX, y: e.clientY, lx: e.clientX, m: 0, t: performance.now() });
+    Object.assign(g, { on: true, id: e.pointerId, x: e.clientX, y: e.clientY, lx: e.clientX, m: 0, t: performance.now(), dir: '', trail: [] });
     if (S.d >= 1) { spin.held = true; spin.v = 0; }
   });
   addEventListener('pointermove', (e) => {
@@ -387,8 +404,13 @@ function ui() {
     if (!g.on || e.pointerId !== g.id) return;
     const dx = e.clientX - g.lx, now = performance.now();
     g.lx = e.clientX; g.m = Math.max(g.m, Math.hypot(e.clientX - g.x, e.clientY - g.y));
-    if (g.m < 6) return;
-    if (S.d < 0.05) hub.rotateBy(dx * (Math.PI * 2) / Math.max(700, innerWidth * 1.6));
+    if (g.m < 8) return;
+    if (S.d < 0.05) {
+      if (!g.dir) { g.dir = Math.abs(e.clientX - g.x) >= Math.abs(e.clientY - g.y) ? 'x' : 'y'; if (g.dir === 'x') hub.hold(); return; }
+      if (g.dir === 'y') return; // the page is scrolling, so the ring keeps still
+      hub.rotateBy(dx * turnPer());
+      g.trail.push([now, e.clientX]); while (now - g.trail[0][0] > 90) g.trail.shift();
+    }
     else if (spin.held) { spin.a += dx * 0.011; spin.v = clamp(dx * 0.011 / Math.max(0.008, (now - g.t) / 1000), -7, 7); }
     g.t = now;
   });
@@ -401,7 +423,10 @@ function ui() {
       const hit = hub.pick(e.clientX, e.clientY);
       if (hit && hit.card !== undefined) { if (hit.card === hub.focus) { sfx.tick(1, true); ride(PANELS[hit.card].id); } else hub.goTo(hit.card); }
       else if (hit && hit.word) { hub.burst(); sfx.tick(1, true); }
-    } else hub.settle();
+    } else if (g.dir === 'x') {
+      const a = g.trail[0], b = g.trail[g.trail.length - 1], live = a && b[0] > a[0] && performance.now() - b[0] < 70;
+      hub.settle(live ? (b[1] - a[1]) / (b[0] - a[0]) * 1000 * turnPer() : 0);
+    }
     label();
   };
   addEventListener('pointerup', (e) => up(e, false));
@@ -410,7 +435,7 @@ function ui() {
   $('holo-close').addEventListener('click', closeHolo);
 }
 let named = 0;
-function label() { if (!hub) return; const i = hub.focus; if (i !== named) { named = i; sfx.tick(0.9); } $('open').textContent = PANELS[i].name; }
+function label() { if (!hub) return; const i = hub.focus; if (i !== named) { named = i; sfx.tick(0.9); } $('open').textContent = PANELS[i].name; [...$('pdots').children].forEach((d, k) => d.classList.toggle('on', k === i)); }
 function menu(on) { $('menu').hidden = !on; $('more').setAttribute('aria-expanded', String(on)); }
 
 // ---------- sound: wakes on the first tap, and can be switched off in the menu ----------

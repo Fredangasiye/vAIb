@@ -51,7 +51,7 @@ function print(o) {
   return tex;
 }
 
-export function makeRoom(renderer, tier, font, { options: OPTS, view }) {
+export function makeRoom(renderer, tier, font, { options: OPTS, view, space }) {
   const scene = new THREE.Scene();
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -155,16 +155,26 @@ export function makeRoom(renderer, tier, font, { options: OPTS, view }) {
     scene.add(m, floorShade);
     return m;
   });
-  const STEP = (Math.PI * 2) / OPTS.length, ring = { a: 0, target: 0 };
+  const STEP = (Math.PI * 2) / OPTS.length, ring = { a: 0, v: 0, target: 0, from: 0, held: false };
   let focus = 0;
 
   const base = new THREE.Vector3(), aim = new THREE.Vector3(), pointer = { x: 0, y: 0, tx: 0, ty: 0 };
+  // up: how far the whole picture is slid up, in pixels. lift: how much higher the panels hang. Together they keep the
+  // front panel clear of the buttons below it, whatever the height of the phone
+  let up = 0, lift = 0;
+  const pt = new THREE.Vector3(), px = (y, z) => { pt.set(0, y, z).project(camera); return (1 - pt.y) * view.h / 2; };
   function frame() {
+    camera.clearViewOffset();
     camera.aspect = view.w / view.h;
     camera.fov = camera.aspect < 0.8 ? 58 : 48;
     camera.updateProjectionMatrix();
     const hf = Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect);
     base.set(0, 2.75, clamp(Math.max(wordW * 0.62, camera.aspect < 0.8 ? 1.8 : 0) / Math.tan(hf), camera.aspect > 1.2 ? 12.8 : 11, 17));
+    const s = space(), low = CARD_Y - (CH / 2 + 0.025) * 1.12 - 0.08;
+    camera.position.copy(base); camera.lookAt(0, camera.aspect < 0.8 ? 1.3 : 1.4, 0); camera.updateMatrixWorld();
+    const need = Math.max(0, px(low, R) + 16 - s.bottom);
+    up = clamp(px(WORD_Y + SIZE * 0.76, 0) - s.top - 30, 0, need);
+    lift = (need - up) / (px(low, R) - px(low + 1, R));
   }
   frame();
 
@@ -173,14 +183,21 @@ export function makeRoom(renderer, tier, font, { options: OPTS, view }) {
   return {
     scene, camera, cards,
     get focus() { return focus; },
-    rotateBy(dx) { ring.target += dx; ring.a += dx; },
+    get up() { return up; },
+    hold() { ring.held = true; ring.from = Math.round(ring.target / STEP); ring.target = ring.a; },
+    rotateBy(dx) { ring.target += dx; },
     step(dir) { ring.target = Math.round(ring.target / STEP) * STEP - dir * STEP; },
     goTo(i) {
       let d = ((i - Math.round(-ring.target / STEP)) % OPTS.length + OPTS.length) % OPTS.length;
       if (d > OPTS.length / 2) d -= OPTS.length; // the short way round
       ring.target -= d * STEP;
     },
-    settle() { ring.target = Math.round(ring.target / STEP) * STEP; },
+    // let go: carry on at the speed of the finger and come to rest on a panel. A flick always turns at least one
+    settle(speed = 0) {
+      let n = Math.round((ring.target + speed * 0.16) / STEP);
+      if (n === ring.from && Math.abs(speed) > 1.2) n += Math.sign(speed);
+      ring.target = clamp(n, ring.from - 2, ring.from + 2) * STEP; ring.held = false;
+    },
     pick(x, y) {
       v2.set((x / view.w) * 2 - 1, -(y / view.h) * 2 + 1);
       ray.setFromCamera(v2, camera);
@@ -198,14 +215,18 @@ export function makeRoom(renderer, tier, font, { options: OPTS, view }) {
       word.scale.setScalar(lerp(0.86, 1, rise));
       word.rotation.y = Math.sin(t * 0.23) * 0.32;
       rings.forEach((r) => { r.rotation.z += r.userData.s * dt; r.position.y = word.position.y + 0.55; });
-      ring.a = damp(ring.a, ring.target, 10, dt);
+      if (ring.held) { const a = damp(ring.a, ring.target, 34, dt); ring.v = clamp((a - ring.a) / Math.max(dt, 0.004), -9, 9); ring.a = a; }
+      else { // a spring with no bounce, which picks up at whatever speed the ring already has
+        const W = 8.5, d = ring.a - ring.target, k = (ring.v + W * d) * dt, e = Math.exp(-W * dt);
+        ring.a = ring.target + (d + k) * e; ring.v = (ring.v - W * k) * e;
+      }
       focus = ((Math.round(-ring.target / STEP) % OPTS.length) + OPTS.length) % OPTS.length;
       pointer.x = damp(pointer.x, pointer.tx, 4, dt); pointer.y = damp(pointer.y, pointer.ty, 4, dt);
       camera.position.set(Math.sin(t * 0.13) * 0.3 + pointer.x * 0.7, base.y + Math.sin(t * 0.17) * 0.1 - pointer.y * 0.35, base.z);
       aim.set(0, camera.aspect < 0.8 ? 1.3 : 1.4, 0);
       cards.forEach((m, i) => {
         const th = i * STEP + ring.a, x = Math.sin(th) * R, z = Math.cos(th) * R, u = m.userData;
-        m.position.set(x, CARD_Y + Math.sin(t * 0.9 + i * 1.7) * 0.05, z);
+        m.position.set(x, CARD_Y + lift + Math.sin(t * 0.9 + i * 1.7) * 0.05, z);
         m.rotation.set(0, Math.atan2(camera.position.x - x, camera.position.z - z), 0);
         u.focus = damp(u.focus, i === focus ? 1 : Math.max(0, Math.cos(th)) * 0.35, 10, dt);
         const k = clamp((on - 0.25 - i * 0.07) / 0.45, 0, 1), e = k * k * (3 - 2 * k), z1 = 1 + u.focus * 0.12;
