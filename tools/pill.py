@@ -1,6 +1,6 @@
 # The two capsules on the opening page. Needs Blender's Python package (pip install bpy pillow numpy).
 #   python3 tools/pill.py red|blue out.png samples scale
-# public/door/pill-*.webp is that picture (samples 80, scale 1.1) cut to 140,205,1230,860 with its edges feathered.
+# Render with samples 64, scale 1.1, then run tools/pill-cut.py for the files the page uses.
 # A hard two-piece capsule lies on a white table. The table is divided out afterwards, so only the
 # capsule, its shadow and the colour it throws on the table are left, on a clear background.
 import bpy, sys, math, os, numpy as np
@@ -13,6 +13,8 @@ CAP = 0.50                             # how much of the length the cap covers
 word, turn = ('JOZI', 20) if kind == 'red' else ('vAIb', -20)
 if kind == 'red': cap_c, body_c, glow = (0.50, 0.002, 0.006), (0.80, 0.012, 0.014), (1.0, 0.05, 0.03)
 else:             cap_c, body_c, glow = (0.002, 0.030, 0.56), (0.008, 0.110, 0.92), (0.04, 0.22, 1.0)
+
+lit = (1.0, 0.07, 0.05) if kind == 'red' else (0.05, 0.30, 1.0)
 
 # the print on the cap, like the code on a real capsule
 W, Hh = 1600, 800
@@ -60,6 +62,10 @@ def gel(name, col, printed):
     p.inputs['Base Color'].default_value = (*col, 1); p.inputs['Roughness'].default_value = 0.2; p.inputs['Specular IOR Level'].default_value = 0.25
     p.inputs['Subsurface Weight'].default_value = 0.4; p.inputs['Subsurface Radius'].default_value = tuple(0.06+0.9*c for c in glow); p.inputs['Subsurface Scale'].default_value = 0.35
     p.inputs['Coat Weight'].default_value = 1; p.inputs['Coat Roughness'].default_value = 0.035; p.inputs['Coat IOR'].default_value = 1.38
+    # lit from inside: brightest where you look straight into it, fading at the rim so it stays round
+    lw = N.new('ShaderNodeLayerWeight'); lw.inputs[0].default_value = 0.35; mr = N.new('ShaderNodeMapRange')
+    for i, v in ((1, 0.0), (2, 0.72), (3, 0.34 if printed else 0.66), (4, 0.0)): mr.inputs[i].default_value = v
+    k(lw.outputs['Facing'], mr.inputs[0]); k(mr.outputs[0], p.inputs['Emission Strength']); p.inputs['Emission Color'].default_value = (*lit, 1)
     if printed:
         uv = N.new('ShaderNodeUVMap'); mp = N.new('ShaderNodeMapping'); tx = N.new('ShaderNodeTexImage'); mx = N.new('ShaderNodeMix'); mx.data_type = 'RGBA'
         tx.image = bpy.data.images.load(f'{TMP}/print_{kind}.png'); tx.image.colorspace_settings.name = 'Non-Color'; tx.extension = 'CLIP'
@@ -67,6 +73,7 @@ def gel(name, col, printed):
         mp.inputs['Scale'].default_value = (1/wide, 2/wide, 1); mp.inputs['Location'].default_value = (0.5 - cx/wide, 0.5 - face*2/wide, 0)
         k(uv.outputs[0], mp.inputs[0]); k(mp.outputs[0], tx.inputs[0]); k(tx.outputs[0], mx.inputs['Factor'])
         mx.inputs[6].default_value = (*col, 1); mx.inputs[7].default_value = (0.93, 0.93, 0.95, 1); k(mx.outputs[2], p.inputs['Base Color'])
+        mc = N.new('ShaderNodeMix'); mc.data_type = 'RGBA'; k(tx.outputs[0], mc.inputs['Factor']); mc.inputs[6].default_value = (*lit, 1); mc.inputs[7].default_value = (.9, .9, 1, 1); k(mc.outputs[2], p.inputs['Emission Color'])
     return m
 cap.data.materials.append(gel('cap', cap_c, True)); body.data.materials.append(gel('body', body_c, False))
 pill = bpy.data.objects.new('pill', None); S.collection.objects.link(pill)

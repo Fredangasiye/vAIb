@@ -24,11 +24,11 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: roun
 /* ---------- the two doors ---------- */
 #door { position: fixed; inset: 0; z-index: 40; overflow: hidden; background: var(--bg); --s: 50vw; --g: 16px; --top: calc(var(--st) + 76px); transition: --s .7s var(--ease), --g .7s var(--ease), --top .7s var(--ease), opacity .7s; }
 .in-site #door { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .7s, visibility 0s .7s; }
-/* two cards, one choice each: side by side on a wide screen, one above the other on a phone. Each is filled with its own
+/* two cards, one choice each, blue (the site) first and red (the street) second: side by side on a wide screen, one above the other on a phone. Each is filled with its own
    capsule's colour, and "or" sits on the gap between them. --s is where that gap is; choosing a card moves it off the screen */
 .half { position: absolute; top: var(--top); bottom: calc(var(--g) + var(--sb) * .6); overflow: hidden; display: flex; flex-direction: column; text-decoration: none; color: var(--ink); border-radius: calc(var(--g) * 2); background: linear-gradient(var(--lit), var(--deep)); }
-.left { left: var(--g); width: calc(var(--s) - var(--g) * 1.5); --pill: #d31218; --lit: #ffe9e6; --deep: #ffcdc7; --in: -9%; }
-.right { left: calc(var(--s) + var(--g) / 2); right: var(--g); --pill: #1c55ff; --lit: #e6eeff; --deep: #c4d7ff; --in: 9%; }
+.left { left: var(--g); width: calc(var(--s) - var(--g) * 1.5); --pill: #1c55ff; --lit: #e6eeff; --deep: #c4d7ff; --in: -9%; }
+.right { left: calc(var(--s) + var(--g) / 2); right: var(--g); --pill: #d31218; --lit: #ffe9e6; --deep: #ffcdc7; --in: 9%; }
 .or { position: absolute; z-index: 4; left: var(--s); top: calc((100% + var(--top) - var(--g)) / 2); translate: -50% -50%; width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: var(--bg); font: 600 17px/1 var(--fd); padding-bottom: 2px; pointer-events: none; transition: opacity .2s; }
 .half > * { z-index: 2; }
 .door-top { position: absolute; z-index: 5; top: 0; left: 0; right: 0; display: grid; grid-template-columns: 1fr auto; align-items: center; padding: calc(14px + var(--st)) max(18px, env(safe-area-inset-right, 0px)) 0 max(20px, env(safe-area-inset-left, 0px)); pointer-events: none; transition: opacity .3s; }
@@ -36,8 +36,8 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: roun
 .door-top h1 { grid-column: 1 / -1; margin: 10px 0 0; font: 600 clamp(15px, 4.2vw, 17px)/1.4 var(--fd); letter-spacing: -.02em; text-align: center; }
 .to-street .door-top, .to-site .door-top { opacity: 0; }
 @media (min-width: 760px) { .door-top { grid-template-columns: 1fr auto 1fr; } .door-top h1 { grid-column: 2; grid-row: 1; margin: 0; font-size: 19px; } .door-top .quote { justify-self: end; grid-column: 3; } }
-.pill { flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; padding-top: 22px; transition: scale .9s var(--ease), opacity .5s; }
-.pill img { width: 100%; height: 100%; max-width: 680px; object-fit: contain; display: block; animation: settle 1.2s var(--ease) both; }
+.pill { flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; transition: scale .9s var(--ease), opacity .5s; }
+.pill img { width: 100%; height: 100%; max-width: 760px; object-fit: contain; display: block; animation: settle 1.2s var(--ease) both; }
 .right .pill img { animation-delay: .12s; }
 @keyframes settle { from { opacity: 0; transform: translateX(var(--in)) rotate(calc(var(--in) / 1% * .8deg)); } }
 .world { position: absolute; inset: 0; opacity: 0; background: var(--bg) center / cover; }
@@ -56,23 +56,22 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: roun
   #door:has(.left:hover) { --s: 57vw; } #door:has(.right:hover) { --s: 43vw; }
   .half:hover .arr { transform: translateX(6px); } .half:hover .pill { scale: 1.05; }
 }
-.to-street #door, .to-site #door { --g: 0px; --top: 0px; } .to-street #door { --s: 100vw; } .to-site #door { --s: 0vw; }
+.to-street #door, .to-site #door { --g: 0px; --top: 0px; } .to-site #door { --s: 100vw; } .to-street #door { --s: 0vw; }
 .to-street .say, .to-site .say, .to-street .or, .to-site .or { opacity: 0; }
 /* choosing one takes you inside it */
-.to-street .left .pill, .to-site .right .pill { scale: 7; opacity: 0; transition: scale .75s cubic-bezier(.6,0,.75,.3), opacity .2s .5s; }
-.to-street .left .world, .to-site .right .world { opacity: 1; transition: opacity .3s .38s; }
+.to-street .right .pill, .to-site .left .pill { scale: 7; opacity: 0; transition: scale .75s cubic-bezier(.6,0,.75,.3), opacity .2s .5s; }
+.to-street .right .world, .to-site .left .world { opacity: 1; transition: opacity .3s .38s; }
 /* a phone held upright: the words get the whole width, and the arrow sits beside them */
 @media (orientation: portrait) {
   .at-door:not(.to-street, .to-site) #door { --g: 12px; --top: calc(var(--st) + 104px); --s: calc(var(--top) + (100svh - var(--top) - var(--g)) / 2); }
   .left { width: auto; right: var(--g); bottom: auto; height: calc(var(--s) - var(--top) - var(--g) / 2); } .right { left: var(--g); top: calc(var(--s) + var(--g) / 2); }
-  .pill { padding-top: 18px; }
   .or { left: 50%; top: var(--s); width: 42px; height: 42px; font-size: 16px; }
   .half .say { gap: 6px; padding: 0 84px 20px 18px; }
   .arr { position: absolute; right: 16px; bottom: 18px; margin: 0; }
-  .to-street #door { --s: 100svh; } .to-site #door { --s: 0px; }
+  .to-site #door { --s: 100svh; } .to-street #door { --s: 0px; }
 }
-.ready .left .world { background-image: url(/door/street-wide.webp); } .ready .right .world { background-image: url(/door/room-wide.webp); }
-@media (orientation: portrait) { .ready .left .world { background-image: url(/door/street-tall.webp); } .ready .right .world { background-image: url(/door/room-tall.webp); } }
+.ready .left .world { background-image: url(/door/room-wide.webp); } .ready .right .world { background-image: url(/door/street-wide.webp); }
+@media (orientation: portrait) { .ready .left .world { background-image: url(/door/room-tall.webp); } .ready .right .world { background-image: url(/door/street-tall.webp); } }
 
 /* ---------- the site ---------- */
 .at-door #bar, .at-door #site, .at-door #stage, .at-door #poster { display: none; }
