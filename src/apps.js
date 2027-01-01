@@ -2,7 +2,7 @@
 export const FRED_EMAIL = 'Fred@vaib.co.za';
 // Digits only, with the country code (27821234567). While this is empty the site offers email alone;
 // fill it in and every form gets a WhatsApp button as its first choice.
-export const WHATSAPP = '';
+export const WHATSAPP = '27795774877';
 
 export const APPS = {
   career: {
